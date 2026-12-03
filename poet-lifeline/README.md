@@ -15,8 +15,11 @@
 ```bash
 git clone https://github.com/johnnyzhang1992/ai-skills.git
 cp -r ai-skills/poet-lifeline ~/.workbuddy/skills/
-pip install -r ~/.workbuddy/skills/poet-lifeline/requirements.txt
 ```
+
+出图只要 Python 3，标准库够用，不必装依赖。想把逐屏截图、录视频也用起来，`pip install -r requirements.txt`；Homebrew 的 Python 遇到 externally-managed 报错时加 `--break-system-packages`，或者换一个虚拟环境。
+
+`github.com` 直连慢的话，用 SSH（`git@github.com:johnnyzhang1992/ai-skills.git`）或者下 zip 包，效果一样。
 
 装完对 Agent 说「做一张李白足迹长图」或「杜甫的诗人年谱」，技能会被触发。
 
@@ -61,8 +64,10 @@ python3 -m http.server 8787 --bind 127.0.0.1   # file:// 下 Clipboard API 不�
 
 ## 依赖
 
-- Python 3 + `pip install -r requirements.txt`（出图只需 Pillow）
-- Playwright 的 Chromium：逐屏截图、录屏用，可选
+- Python 3：出图只要这个，标准库够，不用装 Pillow
+- Pillow：逐屏截图、录屏、图标总览用，可选
+- 浏览器（Chrome / Edge / Chromium）：逐屏截图用 `scripts/shots.py`，本机已有的就行
+- Playwright 的 Chromium：`scripts/preview.py` 用，可选，装了才有多一张总览
 - ffmpeg：录屏用，可选
 - 字体：默认按思源宋体量字宽，没有就依次找 Noto Serif CJK、宋体；可用 `--font` 或 `LIFELINE_FONT` 指定。字宽按本机字体算，读者手机字体不同时长行可能略宽，标题留点余量更稳
 

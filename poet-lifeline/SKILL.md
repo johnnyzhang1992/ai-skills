@@ -65,10 +65,18 @@ python3 scripts/lifeline.py build person.json -o person.svg --strict
 ### 6. 逐屏看图（必须）
 
 ```bash
+python3 scripts/shots.py person.svg -o shots -p 1,4,11
+```
+
+只依赖本机已装的 Chrome / Edge / Chromium，不用另下 Chromium。看 `shots/s01.png`（动画刚开始）和靠后的几屏（动画基本到位）。检查：字压字、图标压字、卡片里的字出框、大片空白、深色屏对比度、主线和站点圆点是否对齐。有问题改 spec 重新生成。
+
+装了 playwright 也可以用它那一版，会多给一张总览：
+
+```bash
 python3 scripts/preview.py person.svg -o preview -t 1,4
 ```
 
-先看总览 `preview/t4_sheet.jpg`，再一屏一屏打开 `t4_sNN.png`（第 4 秒，动画基本到位）和 `t1_sNN.png`（第 1 秒，动画刚开始）。检查：字压字、图标压字、卡片里的字出框、大片空白、深色屏对比度、主线和站点圆点是否对齐。有问题改 spec 重新生成。
+先看总览 `preview/t4_sheet.jpg`，再一屏一屏打开 `t4_sNN.png` 和 `t1_sNN.png`。
 
 ### 7. 放进文章（可选）
 
@@ -135,7 +143,8 @@ python3 scripts/record.py person.json -o person.mp4                   # 录视�
 ```
 scripts/lifeline.py      引擎：build 生成长图，lint 查公众号兼容，icons 出图标总览，embed 放进文章
 scripts/icons.py         50 个会动的小图标
-scripts/preview.py       定格截图：每屏一张 PNG + 总览
+scripts/preview.py       定格截图：每屏一张 PNG + 总览（要 playwright）
+scripts/shots.py         逐屏截图，只借本机浏览器，不用装 playwright
 scripts/record.py        录成 3:4 竖屏视频（无声）
 scripts/copy_page.py     生成「点按钮复制」的页面，供粘进公众号编辑器
 scripts/wechat_draft.py  走草稿箱接口直接提交带 svg 的正文，绕过编辑器清洗
