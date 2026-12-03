@@ -1,0 +1,683 @@
+version: 1
+poet:
+  name: 苏轼
+  slug: su-shi
+  dynasty: 北宋
+  gender: male
+  birth_year: 1037
+  death_year: 1101
+  birth_place:
+    ancient: 眉州眉山
+    modern: 四川眉山
+sources:
+- id: S1
+  title: 《宋史·苏轼传》
+  type: 正史
+- id: S2
+  title: 《苏轼年谱》
+  type: 年谱
+- id: S3
+  title: 《念奴娇·赤壁怀古》
+  type: 作品
+- id: S4
+  title: 《定风波·莫听穿林打叶声》
+  type: 作品
+- id: S5
+  title: 《食荔枝》
+  type: 作品
+- id: S6
+  title: 《自题金山画像》
+  type: 作品
+- id: S7
+  title: 《六月二十日夜渡海》
+  type: 作品
+era:
+  ref: northern-song
+cover:
+  scene_id: s12
+  title_name: 苏轼
+  title_line: 大江东去，浪淘尽，千古风流人物
+  title_source: 《念奴娇·赤壁怀古》
+  title_area: top-right
+  props:
+  - 竹杖
+  seal: false
+chapters:
+- id: 1
+  title: 出身与少年
+  summary: 眉山少年，读书与家风
+- id: 2
+  title: 入世与仕途
+  summary: 科举、仕途与乌台诗案
+  breather: 人生如逆旅，我亦是行人。
+- id: 3
+  title: 贬谪与远游
+  summary: 黄州、惠州与儋州贬谪
+  breather: 一蓑烟雨任平生。
+- id: 4
+  title: 晚年与终章
+  summary: 渡海北归与常州余响
+character:
+  portrait_confidence: medium
+  portrait_refs:
+  - title: 传世苏轼画像（后世摹绘）
+    tier: B
+    note: 清瘦、稀疏短须、身形偏瘦
+  likeness:
+    attested:
+    - 清瘦长脸
+    - 稀疏短须
+    - 身形偏瘦
+    inferred:
+    - 眼型
+    - 鼻梁高度
+    - 皱纹分布
+  face_canon:
+    front: character/face/front.png
+    three_quarter: character/face/three_quarter.png
+    profile: character/face/profile.png
+  face:
+    shape: 瘦长脸，高颧骨
+    eyes: 细长，眼角上挑
+    nose: 鼻梁直，鼻头略窄
+    mouth: 唇薄
+    hairline: 额际较高
+    beard: 稀疏三绺短须
+    marks: 右太阳穴附近少量小痣
+  constants:
+  - 清瘦长脸
+  - 眉骨略高
+  - 身形偏瘦
+  temperament: 旷达之气——神情从容，遇事不蹙眉，常带一点自嘲的笑意；目光平而远，不作凌厉与悲苦；身形舒展，行坐不局促；衣袂被风带起而不狂，有随遇而安的散淡
+  palette: 以墨与淡赭为主，花青辅之；衣袍取素白、淡赭、藕荷一类温而不艳的颜色；朱砂只作极小点缀
+  stages:
+  - id: youth
+    year_range:
+    - 1037
+    - 1056
+    face: 少年清瘦，无皱纹；与 face 块同一骨相
+    hair: 束发，无冠
+    beard: 无须
+    robe: 青灰色交领布袍
+    accessories: 布履
+    reference: character/narrative/youth.png
+  - id: middle
+    year_range:
+    - 1057
+    - 1084
+    face: 眼角细纹，法令纹初现；骨相不变
+    hair: 文人幅巾
+    beard: 稀疏短须
+    robe: 月白交领长袍
+    accessories: 布履
+    reference: character/narrative/middle.png
+    cover_reference: character/cover/middle.png
+  - id: late
+    year_range:
+    - 1085
+    - 1101
+    face: 两颊更瘦，法令纹深，眼窝略陷；骨相不变
+    hair: 深色幅巾（巾帛裹发、巾脚短贴身），不是白色包头布、不是斗笠、不是胡帽
+    beard: 花白稀疏短须
+    robe: 深褐交领长袍
+    accessories: 布履
+    reference: character/narrative/late.png
+scenes:
+- id: s01
+  chapter: 1
+  year: 1037
+  era_year: 景祐三年
+  age: 0
+  title: 眉山初生
+  type: fact
+  identity: commoner
+  events:
+  - 生于眉州眉山苏氏故宅
+  place:
+    ancient: 眉州眉山
+    modern: 四川眉山
+  companions: []
+  props: []
+  works: []
+  composition: 远景，庭院与远山，襁褓置于画面下三分之一
+  mood: 安静、朴拙
+  motion: static
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 眉山有子
+    body: 北宋景祐三年，苏洵的妻子程氏在眉山生下长子。苏家并非显宦，却有读书的家风。父亲在外游学，母亲持家教子。这个孩子取名轼，字子瞻。眉山的江水、竹林与书声，后来都进了他的诗文。
+    disclaimer: ''
+- id: s02
+  chapter: 1
+  year: 1045
+  era_year: 庆历五年
+  age: 8
+  title: 程母教读
+  type: fact
+  identity: commoner
+  events:
+  - 母亲程氏亲授经史，读《后汉书·范滂传》
+  place:
+    ancient: 眉山苏宅
+    modern: 四川眉山
+  companions: []
+  props:
+  - 书卷
+  works: []
+  composition: 中景，母亲程氏坐案侧，幼年苏轼（男童，束发小髻，男童交领短袍，不是女孩）伏案读书，窗外竹影
+  mood: 清正、安静
+  motion: push_in
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 程母教读
+    body: 庆历年间，程氏在眉山老宅亲自教儿子读经史。读到《后汉书·范滂传》，少年苏轼问母亲：若我将来做范滂那样的人，您允许吗？程氏答：你能做范滂，我难道不能做范滂的母亲？这一幕，后来被视为他一生正直性情的起点。
+    disclaimer: ''
+  month: 3
+- id: s03
+  chapter: 1
+  year: 1054
+  era_year: 至和元年
+  age: 17
+  title: 少年娶妻
+  type: fact
+  identity: commoner
+  events:
+  - 娶青神王弗为妻
+  place:
+    ancient: 眉州青神
+    modern: 四川眉山
+  companions:
+  - 王弗
+  props: []
+  works: []
+  composition: 中景，红烛庭院，新郎苏轼（青年男性，束发，下颌线清晰，身形瘦高）与新娘王弗（女装襦裙）隔案而坐，两人性别与服饰分明，画面克制含蓄
+  mood: 温和、安静
+  motion: static
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 青神王氏
+    body: 至和元年，十七岁的苏轼娶青神王弗为妻。王弗知书达理，常在屏风后听他与客人谈话，事后提醒他哪些人可交、哪些话不可尽信。这段婚姻只持续了十一年，却在他后来的词里留下了很长的回声。
+    disclaimer: ''
+- id: s04
+  chapter: 2
+  year: 1057
+  era_year: 嘉祐二年
+  age: 20
+  title: 汴京及第
+  type: fact
+  identity: scholar
+  events:
+  - 与弟苏辙同榜进士及第，主考欧阳修
+  place:
+    ancient: 汴京
+    modern: 河南开封
+  companions:
+  - 苏辙
+  - 欧阳修
+  props: []
+  works: []
+  composition: 中景，汴京宫门与放榜人群，青年苏轼在人群外侧身回望
+  mood: 意气、明亮
+  motion: pan_right
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 汴京及第
+    body: 嘉祐二年春，二十岁的苏轼与弟弟苏辙一同赴汴京应试。主考官欧阳修读到他的文章，疑是门生曾巩所作，为避嫌置为第二。放榜后，兄弟同榜进士及第，名动京师。汴京的春风、琼林宴与少年意气，是他仕途的开端。
+    disclaimer: ''
+  month: 3
+- id: s05
+  chapter: 2
+  year: 1061
+  era_year: 嘉祐六年
+  age: 24
+  title: 凤翔初仕
+  type: fact
+  identity: official
+  events:
+  - 任凤翔府签判，开始地方官生涯
+  place:
+    ancient: 凤翔
+    modern: 陕西宝鸡
+  companions: []
+  props: []
+  works: []
+  composition: 中景，官署案牍与窗棂，青年官员伏案理文，窗外关中远山
+  mood: 清勤、克制
+  motion: push_in
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 凤翔签判
+    body: 嘉祐六年，苏轼赴凤翔任签判，开始真正的地方官生涯。他处理刑狱、赋税与文书，也第一次看见基层百姓的日常。凤翔的冬天干冷，官署的灯常亮到很晚。后来他回忆这段日子，说自己在那里学会了怎样把书生的道理落到具体的事上。
+    disclaimer: ''
+- id: s06
+  chapter: 2
+  year: 1071
+  era_year: 熙宁四年
+  age: 34
+  title: 杭州通判
+  type: fact
+  identity: official
+  events:
+  - 通判杭州，游西湖，开始大量写诗
+  place:
+    ancient: 杭州
+    modern: 浙江杭州
+  companions: []
+  props: []
+  works: []
+  composition: 中景，西湖水面与画舫，人物立于湖边，远山塔影
+  mood: 清丽、舒展
+  motion: pan_left
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 西湖通判
+    body: 熙宁四年，苏轼因与王安石新法不合，自请外任，通判杭州。西湖的水光、山寺的钟声和市井的烟火，让他从朝堂的争执里暂时抽身。他在这里写诗、饮酒、访僧，也第一次长时间面对地方政务的琐碎。
+    disclaimer: ''
+- id: s07
+  chapter: 2
+  year: 1075
+  era_year: 熙宁八年
+  age: 38
+  title: 密州记梦
+  type: fact
+  identity: official
+  events:
+  - 知密州，梦亡妻王弗，作《江城子》
+  place:
+    ancient: 密州
+    modern: 山东诸城
+  companions: []
+  props: []
+  works:
+  - title: 《江城子·乙卯正月二十日夜记梦》
+    quote: 十年生死两茫茫，不思量，自难忘。千里孤坟，无处话凄凉。纵使相逢应不识，尘满面，鬓如霜。夜来幽梦忽还乡，小轩窗，正梳妆。相顾无言，惟有泪千行。料得年年肠断处，明月夜，短松冈。
+    source: S5
+  composition: 中景，夜灯与孤窗，人物背影，窗外月色与松影
+  mood: 哀婉、克制
+  motion: static
+  evidence:
+  - S2
+  - S5
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 十年生死
+    body: 熙宁八年，苏轼在密州任上梦见亡妻王弗。醒来后，他写下《江城子·乙卯正月二十日夜记梦》。此时王弗已去世十年，他自己也已四十岁，风尘满面。词里没有呼号，只有一句“相顾无言，惟有泪千行”，把十年的思念压在了梦里。
+    disclaimer: ''
+  month: 1
+- id: s08
+  chapter: 2
+  year: 1077
+  era_year: 熙宁十年
+  age: 40
+  title: 徐州抗洪
+  type: fact
+  identity: official
+  events:
+  - 知徐州，黄河决口，率军民筑堤抗洪
+  place:
+    ancient: 徐州
+    modern: 江苏徐州
+  companions: []
+  props:
+  - 木杖
+  works: []
+  composition: 中景，城墙与洪水，官员立于雨中指挥，军民扛土筑堤
+  mood: 紧张、担当
+  motion: pan_right
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 徐州筑堤
+    body: 熙宁十年，黄河在澶州决口，洪水直逼徐州。苏轼当时知徐州，他没有退，而是把官署设在城墙上，和军民一起筑堤守城。水退之后，徐州人记得他。这段经历也让他更清楚，文章之外，一个官员还能为百姓做什么。
+    disclaimer: ''
+  month: 7
+- id: s09
+  chapter: 2
+  year: 1079
+  era_year: 元丰二年
+  age: 42
+  title: 乌台诗案
+  type: fact
+  identity: official
+  events:
+  - 因诗文被弹劾，湖州被捕，押赴御史台狱
+  place:
+    ancient: 湖州
+    modern: 浙江湖州
+  companions: []
+  props: []
+  works: []
+  composition: 中景，湖州衙署前的差役与囚车，人物低垂视线，画面克制
+  mood: 压抑、惊惧
+  motion: push_in
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 乌台诗案
+    body: 元丰二年，苏轼由徐州移知湖州。到任不久，御史台官员从他的诗文中罗织讥讽朝政之罪，派人到湖州将他逮捕，押赴汴京御史台狱。这就是乌台诗案。狱中关押百余日，他一度以为自己再也走不出去。
+    disclaimer: ''
+  month: 7
+- id: s10
+  chapter: 3
+  year: 1081
+  era_year: 元丰四年
+  age: 44
+  title: 黄州东坡
+  type: fact
+  identity: exile
+  events:
+  - 贬居黄州，躬耕东坡，自号东坡居士
+  place:
+    ancient: 黄州东坡
+    modern: 湖北黄冈
+  companions: []
+  props: []
+  works: []
+  composition: 中景，坡地、草屋与菜畦，人物弯腰劳作，远处江雾
+  mood: 清苦、自适
+  motion: pan_left
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 东坡躬耕
+    body: 贬到黄州后，苏轼的俸禄微薄，友人替他向官府请得城东一块荒地。他在那里开垦、种麦、盖草屋，自号东坡居士。日子清苦，他却把这块地写进诗文，也把“东坡”写成了自己后半生的名字。
+    disclaimer: ''
+- id: s11
+  chapter: 3
+  year: 1082
+  era_year: 元丰五年
+  age: 45
+  title: 沙湖道中遇雨
+  type: fact
+  identity: exile
+  events:
+  - 元丰五年三月七日，往黄州沙湖相田，途中遇雨，作《定风波》
+  place:
+    ancient: 黄州沙湖道中
+    modern: 湖北黄冈
+  companions:
+  - 同行友人
+  props:
+  - 竹杖
+  - 芒鞋
+  works:
+  - title: 《定风波·莫听穿林打叶声》
+    quote: 莫听穿林打叶声，何妨吟啸且徐行。竹杖芒鞋轻胜马，谁怕？一蓑烟雨任平生。料峭春风吹酒醒，微冷，山头斜照却相迎。回首向来萧瑟处，归去，也无风雨也无晴。
+    source: S4
+  composition: 雨中山道，人物中景，竹杖点地，芒鞋踏泥；雨具已先行，同行人狼狈奔避，无伞无蓑衣
+  mood: 从容、疏朗
+  motion: pan_right
+  evidence:
+  - S2
+  - S4
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 一蓑烟雨
+    body: 元丰五年三月，苏轼往黄州沙湖看田，途中遇雨。同行的人狼狈奔避，他却拄竹杖、穿芒鞋，慢慢走，写下《定风波》。“一蓑烟雨任平生”，后来成了他最广为人知的姿态。
+    disclaimer: ''
+  month: 3
+- id: s12
+  chapter: 3
+  year: 1082
+  era_year: 元丰五年
+  age: 45
+  title: 赤壁泛舟
+  type: fact
+  identity: exile
+  events:
+  - 贬居黄州，泛舟赤壁，作《念奴娇·赤壁怀古》
+  place:
+    ancient: 黄州赤壁
+    modern: 湖北黄冈
+  companions:
+  - 友人
+  props: []
+  works:
+  - title: 《念奴娇·赤壁怀古》
+    quote: 大江东去，浪淘尽，千古风流人物。故垒西边，人道是，三国周郎赤壁。乱石穿空，惊涛拍岸，卷起千堆雪。江山如画，一时多少豪杰。遥想公瑾当年，小乔初嫁了，雄姿英发。羽扇纶巾，谈笑间，樯橹灰飞烟灭。故国神游，多情应笑我，早生华发。人生如梦，一尊还酹江月。
+    source: S3
+  composition: 江面开阔，一叶扁舟，人物小于画面三分之一，远山留白
+  mood: 苍茫、开阔
+  motion: push_in
+  evidence:
+  - S2
+  - S3
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 大江东去
+    body: 元丰五年秋，苏轼与友人泛舟赤壁之下。江面开阔，风起浪涌，他想起三国旧事，写下《念奴娇·赤壁怀古》。此时他已经贬居黄州两年多，江风吹衣，他把酒杯举向月光，心里的块垒并未完全散去。
+    disclaimer: ''
+  month: 7
+- id: s13
+  chapter: 3
+  year: 1084
+  era_year: 元丰七年
+  age: 47
+  title: 庐山题壁
+  type: fact
+  identity: scholar
+  events:
+  - 量移汝州途中游庐山，作《题西林壁》
+  place:
+    ancient: 庐山
+    modern: 江西九江
+  companions: []
+  props:
+  - 竹杖
+  works:
+  - title: 《题西林壁》
+    quote: 横看成岭侧成峰，远近高低各不同。不识庐山真面目，只缘身在此山中。
+    source: S6
+  composition: 中景，云雾山道与石壁，人物拄杖回望群山，不出现题字
+  mood: 通透、开阔
+  motion: pan_left
+  evidence:
+  - S2
+  - S6
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 不识庐山
+    body: 元丰七年，苏轼离开黄州，量移汝州。途经庐山时，他上山游历，写下《题西林壁》。山还是那座山，从不同角度看却是不同的形状。他把这层意思写进诗里，也像是在说自己半生的起落。
+    disclaimer: ''
+  month: 4
+- id: s14
+  chapter: 3
+  year: 1096
+  era_year: 绍圣三年
+  age: 59
+  title: 惠州荔枝
+  type: fact
+  identity: exile
+  events:
+  - 贬居惠州，作《食荔枝》
+  place:
+    ancient: 惠州
+    modern: 广东惠州
+  companions: []
+  props:
+  - 荔枝
+  works:
+  - title: 《食荔枝》
+    quote: 罗浮山下四时春，卢橘杨梅次第新。日啖荔枝三百颗，不辞长作岭南人。
+    source: S5
+  composition: 中景，岭南荔枝林与简朴庭院，人物侧身看向林外
+  mood: 旷达、温热
+  motion: pan_left
+  evidence:
+  - S2
+  - S5
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 日啖荔枝
+    body: 绍圣三年，年近六十的苏轼被贬到惠州。岭南在当时被视为瘴疠之地，他却在这里种菜、酿酒，和当地人往来。夏日荔枝成熟，他写下“日啖荔枝三百颗，不辞长作岭南人”。这句诗有旷达，也有不肯被贬谪定义的倔强。
+    disclaimer: ''
+  month: 4
+- id: s15
+  chapter: 3
+  year: 1098
+  era_year: 元符元年
+  age: 61
+  title: 儋州讲学
+  type: fact
+  identity: exile
+  events:
+  - 再贬儋州，建载酒堂，讲学著述
+  place:
+    ancient: 儋州
+    modern: 海南儋州
+  companions: []
+  props:
+  - 书卷
+  works: []
+  composition: 中景，椰林茅屋前的讲学场景，人物与青年学子围坐，海风
+  mood: 安静、坚韧
+  motion: push_in
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 载酒堂前
+    body: 绍圣四年，苏轼再贬儋州。渡海之后，他在椰林与茅屋之间住下，讲学、写书，和黎族百姓交往。这里几乎是中国最南端的贬所。他没有把日子过成绝境，反而把中原的学问带到了海岛。
+    disclaimer: ''
+  month: 7
+- id: s16
+  chapter: 4
+  year: 1100
+  era_year: 元符三年
+  age: 63
+  title: 渡海北归
+  type: fact
+  identity: scholar
+  events:
+  - 遇赦北归，夜渡琼州海峡，作《六月二十日夜渡海》
+  place:
+    ancient: 琼州海峡
+    modern: 海南至广东
+  companions: []
+  props: []
+  works:
+  - title: 《六月二十日夜渡海》
+    quote: 参横斗转欲三更，苦雨终风也解晴。云散月明谁点缀？天容海色本澄清。空余鲁叟乘桴意，粗识轩辕奏乐声。九死南荒吾不恨，兹游奇绝冠平生。
+    source: S7
+  composition: 远景，夜海孤舟与星月，人物立于船头，海天开阔
+  mood: 开阔、释然
+  motion: pan_right
+  evidence:
+  - S1
+  - S2
+  - S7
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 九死南荒
+    body: 元符三年，苏轼遇赦，从儋州渡海北归。夜里的琼州海峡风浪渐息，他写下“九死南荒吾不恨，兹游奇绝冠平生”。被贬到天涯海角，他最后留下的不是怨，而是把这段路看成一生中最奇绝的远游。
+    disclaimer: ''
+  month: 6
+- id: s17
+  chapter: 4
+  year: 1101
+  era_year: 建中靖国元年
+  age: 64
+  title: 金山自题
+  type: fact
+  identity: scholar
+  events:
+  - 北归途经金山，自题画像
+  place:
+    ancient: 金山
+    modern: 江苏镇江
+  companions: []
+  props: []
+  works:
+  - title: 《自题金山画像》
+    quote: 心似已灰之木，身如不系之舟。问汝平生功业，黄州惠州儋州。
+    source: S6
+  composition: 中景，江边寺前，老年苏轼背影或侧影，江水与远山
+  mood: 苍凉、平静
+  motion: static
+  evidence:
+  - S1
+  - S2
+  - S6
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 问汝平生
+    body: 建中靖国元年，苏轼北归途经镇江金山寺。他看见自己早年的画像，提笔写下“问汝平生功业，黄州惠州儋州”。半生功业，最后落在三个贬所的地名上。这不是自嘲，更像一种看透之后的平静。
+    disclaimer: ''
+  month: 5
+- id: s18
+  chapter: 4
+  year: 1101
+  era_year: 建中靖国元年
+  age: 64
+  title: 常州归舟
+  type: artistic
+  identity: scholar
+  events:
+  - 北归途中病逝常州
+  place:
+    ancient: 常州
+    modern: 江苏常州
+  companions: []
+  props: []
+  works: []
+  composition: 远景，江上一叶归舟与远处灯火，不直绘临终
+  mood: 安静、克制
+  motion: static
+  evidence:
+  - S1
+  - S2
+  disputed: false
+  year_approx: false
+  copy:
+    heading: 归舟灯火
+    body: 北归途中，苏轼在常州病倒。建中靖国元年七月，他在常州孙氏宅中去世，年六十四岁。临终前，友人劝他念经，他只留下最后的从容。画面不直绘临终，只写江上一叶归舟与远处的灯火。
+    disclaimer: 画面为象征处理，不直绘临终。
+  month: 7
+article:
+  title: 苏轼：一蓑烟雨任平生
+  intro: 从眉山到汴京，从黄州到儋州，苏轼的一生像一条被风吹远的江船。他考过科举，进过御史台狱，也在东坡种过地；他写诗，也做饭，做官，也学着在贬所安家。这篇图记按时间顺序，选取他生命里的几个坐标，用画面和短句把他重新走一遍。
+  ending: 北归途中，他在常州停下。回望一生，黄州的雨、赤壁的月、儋州的海，都像旧友一样在身后站着。他留下的不只是诗词，还有一种在逆境里仍然把日子过下去的办法。如今再读他的诗文，仍能听见那场穿过竹林的风雨声。
+  portrait_note: 形象参考《扶杖醉坐图》等后世画像；形象为艺术塑造。
+  footer_note: 未标注场景为史实事件；画面构图与人物姿态为艺术演绎。

@@ -6,3 +6,5 @@ venv/
 *.svg
 *.mp4
 !examples/*.svg
+build/
+output/
