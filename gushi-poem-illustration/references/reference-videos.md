@@ -49,7 +49,7 @@ swift scripts/extract_frames.swift ~/Downloads/<视频>.mp4 /tmp/f_<诗名>
 1. 抽帧，数画面，裁边。
 2. 判断它属于哪条支线（读诗定调，见 SKILL.md 第三步），是既有支线的变体就写清变的是什么。
 3. 在本页清单加一行，留一张代表帧。
-4. 若它教出一条新规矩，写进 `references/style-spec.md`，并在下面这张对照表里标出处。规矩没有出处，三个月后就说不清为什么要守。
+4. 若它教出一条新规矩，写进 `references/style-spec.md`；若是能直接拄的写法，写进 `references/prompt-prefixes.md`；若是提交前后能勾的检出项，写进 `references/acceptance-checklist.md`。三条里至少归一处，并在这张对照表里标出处。规矩没有出处，三个月后就说不清为什么要守。
 
 ## 规矩对回去：每条规矩出自哪一帧
 
