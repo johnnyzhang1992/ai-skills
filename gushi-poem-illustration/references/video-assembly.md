@@ -62,6 +62,8 @@ ffmpeg -y -loop 1 -t 1 -i a.png -loop 1 -t 1 -i b.png -loop 1 -t 1 -i c.png \
 
 推拉用 `zoompan`，**先把图放大到两倍再做**，否则缩放会有台阶感。`z` 按每帧步进，`d=1` 表示每帧出一帧。
 
+**⚠ 带字版一律不许推拉。** 字烤进图里再被 `zoompan` 放大，等于对文字做重采样，笔画立刻发虚——实测把成片抽帧 1:1 看，笔画边缘糊成毛边，缩到 300 px 宽几乎读不出。两条出路：要么纯静止不做运动（推荐），要么把图与字分两层、只推拉画面层。
+
 ```bash
 # 六帧各 1.5 秒、24fps、溶解 0.3 秒；moves 里是 (起始缩放, 方向, 幅度)
 ffmpeg -y \
@@ -88,6 +90,90 @@ ffmpeg -y \
 ```
 
 `offset` 的规律：第一处 = 单张 − 溶解 = 1.20，之后每个 `offset` 加（单张 − 溶解）= 1.20。
+
+## 命令二·补：后期题字（生成时一律不带字）
+
+**铁律：出图不带字，题字是后期单独一步。** 干净原图必须留档，带字版另存。
+
+理由三条：
+
+1. **模型画字必糊。** 汉字笔画一多就糊成一团，位置也由它自己决定，压不压主体全看运气。
+2. **字进了图就改不了。** 诗句要换、错一个字、想调字号，都得重出图（4 积分起）。字在后期，一秒改完。
+3. **字会抢走画面的注意力。** 干净版才是主文件，带字版只是发布用的衍生件。
+
+脚本在 `scripts/add_vertical_title.py`，两条用法：
+
+```bash
+# 单张
+python3 scripts/add_vertical_title.py 图.png --line 独怜幽草涧边生 --out-dir 题字/
+
+# 整组（TSV：文件名<TAB>诗句）
+python3 scripts/add_vertical_title.py ~/Downloads/ --map map.tsv --out-dir 题字/
+```
+
+`map.tsv` 长这样：
+
+```
+滁州西涧-帧一-幽草.png	独怜幽草涧边生
+滁州西涧-帧二-黄鹂.png	上有黄鹂深树鸣
+滁州西涧-帧五-野渡无人.png	野渡无人
+滁州西涧-帧六-舟自横v3.png	舟自横
+```
+
+竖版 1080×1920 的实测参数（《滁州西涧》定下来的，可直接用）：
+
+| 参数 | 值 | 说明 |
+|---|---|---|
+| 字体 | `Kaiti.ttc` 的 **Kaiti SC Bold**（face 3） | macOS 把楷体放在 `AssetsV2/com_apple_MobileAsset_Font*` 下，脚本会自动搜 |
+| 字身 | 70 px | 缩放后约 6% 画宽，跟参考视频一个比例 |
+| 字距 | 78 px | 1.11 倍字身，字与字几乎贴着，才不会散 |
+| 右边距 | 58 px | 距画布右边缘 |
+| 首字顶端 | 70 px | 距画布上边缘 |
+| 描影 | 黑 175 alpha ＋ 高斯模糊 7 px | 乌云、水面、亮天空三种底都能读清 |
+
+**为什么用粗体不用常规体**：常规楷体在深色云上会细得发飘，并排出图比过一次，粗体在同样字号下明显站得住。
+
+**出图时就得给右上留空。** 题字占的是右上那一列（约 100×600 px），出图时那一块留天、留云、留远山，别让树枝伸进去，否则字糊在枝叶上就没法读。
+
+**一句拆两帧时，两帧用同一行字。** 《滁州西涧》“春潮带雨晚来急”拆成帧三（雨落）与帧四（水急），两帧都挂这七个字——字不动、水在动，比每帧换一句更像那两条参考视频的做法。反过来，一句压成两截的（“野渡无人”＋“舟自横”），就分帧挂。
+
+### 叠字命令：画面可以溶解，字不许跟着溶（同时禁用推拉）
+
+字单独做一层透明 PNG（`scripts/add_vertical_title.py` 只烤图；要分层就自己用 PIL 出一张全透明画布的同参数字层），再用 `overlay` + `enable` 按时间窗叠上去。**换字点放在每个溶解的中点**，字就不会和上一句重叠：
+
+```bash
+# 六帧各 1.5 秒、溶解 0.3 秒 → 溶解区分别是 1.20-1.50、2.40-2.70、3.60-3.90、4.80-5.10、6.00-6.30
+# 换字点取中点：1.35 / 2.55 / 3.75 / 4.95 / 6.15
+ffmpeg -y -loop 1 -framerate 24 -t 1.5 -i in_01.png \
+        -loop 1 -framerate 24 -t 1.5 -i in_02.png \
+        -loop 1 -framerate 24 -t 1.5 -i in_03.png \
+        -loop 1 -framerate 24 -t 1.5 -i in_04.png \
+        -loop 1 -framerate 24 -t 1.5 -i in_05.png \
+        -loop 1 -framerate 24 -t 1.5 -i in_06.png \
+        -i t1.png -i t2.png -i t3.png -i t4.png -i t5.png -i t6.png \
+ -filter_complex "\
+[0:v]scale=1080:1920,fps=24,format=yuv420p[v0];[1:v]scale=1080:1920,fps=24,format=yuv420p[v1];\
+[2:v]scale=1080:1920,fps=24,format=yuv420p[v2];[3:v]scale=1080:1920,fps=24,format=yuv420p[v3];\
+[4:v]scale=1080:1920,fps=24,format=yuv420p[v4];[5:v]scale=1080:1920,fps=24,format=yuv420p[v5];\
+[v0][v1]xfade=transition=fade:duration=0.3:offset=1.20[x1];\
+[x1][v2]xfade=transition=fade:duration=0.3:offset=2.40[x2];\
+[x2][v3]xfade=transition=fade:duration=0.3:offset=3.60[x3];\
+[x3][v4]xfade=transition=fade:duration=0.3:offset=4.80[x4];\
+[x4][v5]xfade=transition=fade:duration=0.3:offset=6.00[base];\
+[base][6:v]overlay=0:0:enable='between(t,0,1.35)'[o1];\
+[o1][7:v]overlay=0:0:enable='between(t,1.35,2.55)'[o2];\
+[o2][8:v]overlay=0:0:enable='between(t,2.55,3.75)'[o3];\
+[o3][9:v]overlay=0:0:enable='between(t,3.75,4.95)'[o4];\
+[o4][10:v]overlay=0:0:enable='between(t,4.95,6.15)'[o5];\
+[o5][11:v]overlay=0:0:enable='between(t,6.15,7.5)'[o6];\
+[o6]tpad=stop_mode=clone:stop_duration=0.2,trim=0:7.5,setpts=N/24/TB[out]" \
+ -map "[out]" -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -r 24 \
+ -movflags +faststart out.mp4
+```
+
+`tpad + trim + setpts` 那一串别省：`xfade` 链偶尔少一帧，靠它补齐到正好 180 帧（7.500 秒），否则音画差 40 毫秒。
+
+**验收三查**：抽帧看字有没有压主体（船、人脸、岸桩）；**1:1 抠出字块看笔画边缘**（放大过就会是毛边）；同段内两点画面差应接近 0（有推拉会明显大于 1）。
 
 ## 命令三：环境声
 
@@ -236,7 +322,7 @@ ffmpeg -y -i out.mp4 -i rain.wav -i cover.png \
  -disposition:v:1 attached_pic -t 7.5 -movflags +faststart final.mp4
 ```
 
-## 五个坑（都是踩过的）
+## 六个坑（都是踩过的）
 
 **一、concat 的 `duration` 会多吃时长。** 六张写 1 秒，实测出 4.000 秒／96 帧。改用逐图 `-loop 1 -t` 再 concat，帧数才对得上（72 帧 = 3.000 秒）。
 
@@ -246,7 +332,9 @@ ffmpeg -y -i out.mp4 -i rain.wav -i cover.png \
 
 **四、`volume` 写包络必须带 `eval=frame`。** 不带就按一次算，整条音轨变成单值。
 
-**五、`attached_pic` 大多数平台不读。** 公众号、视频号、抖音、小红书上传时都让你单独传封面图。内嵌只让 Finder 与播放器有缩略图，真正会被用上的是那张单独导出的 PNG。
+**五、推拉会把字挤糊。** 字烤进图里再交给 `zoompan` 缩放，等于对文字重采样，笔画边缘发毛、缩略图读不出。带字版要么完全静止，要么图与字分两层、只推拉画面层；换字点还要落在溶解中点，否则两句字会叠在一起。
+
+**六、`attached_pic` 大多数平台不读。** 公众号、视频号、抖音、小红书上传时都让你单独传封面图。内嵌只让 Finder 与播放器有缩略图，真正会被用上的是那张单独导出的 PNG。
 
 ## 验收（成品出来必查）
 
