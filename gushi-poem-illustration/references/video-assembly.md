@@ -89,17 +89,104 @@ ffmpeg -y \
 
 `offset` 的规律：第一处 = 单张 − 溶解 = 1.20，之后每个 `offset` 加（单张 − 溶解）= 1.20。
 
-## 命令三：环境声（雨声／水声）
+## 命令三：环境声
 
-不用素材、不花积分，三层噪声叠：
+### 首选：iMovie 自带素材库（真素材，比合成噪声高一档）
 
-| 层 | 源 | 滤镜 | 管什么 |
-|---|---|---|---|
-| 雨丝 | 白噪声 | `highpass=900,lowpass=7500` | 细密的"沙——" |
-| 水势 | 褐噪声 | `lowpass=420,highpass=70` | 涨水与急流的低频推力 |
-| 底噪 | 粉噪声 | `lowpass=200,highpass=40` | 山谷的空气感 |
+macOS 上装了 iMovie 就有一整套音效，全是明文 `caf`/`mp3`，ffmpeg 直接读，**不花积分、不联网**：
 
-**关键是包络跟着画面走**，用 `volume` 的帧级表达式（`clip(x,0,1)` 做分段线性，`eval=frame` 才会逐帧算）：
+```
+/Applications/iMovie.app/Contents/Resources/iLife Sound Effects/<分类>/
+/Applications/iMovie.app/Contents/Resources/iMovie Sound Effects/
+```
+
+实测 **513 个音频、288 MB**，14 类：
+
+| 分类 | 条数 | 与本技能相关度 |
+|---|---|---|
+| Ambience | 14 | ★★★ 倾盆暴雨、闷雷滚滚、暴雨惊雷、电闪雷鸣、森林、森林之夜、丛林之声、洞穴滴水声、瀑布声、海涛拂岸声、独木舟划桨声、夜营 |
+| Animals | 13 | ★★☆ 犬吠声、公鸡报晓、潜水鸟叫声、海鸥清啼、蟋蟀叫声、夜幕蛙鸣、绵羊咩咩声、奶牛哞哞声 |
+| Foley | 27 | ★★☆ 拟音，农具、脚步、门轴、衣物摩擦 |
+| People | 24 | ★★☆ 人群、市集、掌声、儿童 |
+| iMovie 音效（另一套） | 95 | ★★☆ 猫头鹰咕咕声、淡水湖边、蟋蟀叫声、钟塔、警报声、脚步 |
+| Stingers / Jingles | 53 / 200 | ★☆☆ 转场音与苹果自带配乐段落（Jingles 占 184 MB，最重） |
+| Machines / Transportation / Sci-Fi / Textures / Sports / Booms / Work - Home | 13/17/17/13/8/7/12 | ☆ 与本技能基本无关，别硬套 |
+
+**中文名有官方对照表**，不用猜：
+
+```bash
+# 二进制 plist → json，6999 条（key 规则：FX_IL_<分类>/<文件名去扩展名>、FX_IM_<文件名去扩展名>）
+plutil -convert json -o /tmp/fx_zh.json \
+ "/Applications/iMovie.app/Contents/Frameworks/Flexo.framework/Versions/A/Resources/zh_CN.lproj/FFLocalizable.strings"
+```
+
+导出成 `中文名_原名.caf` 并列一张 `MANIFEST.tsv`（分类／中文名／原名／时长／字节／路径）的脚本思路：遍历分类目录 → 按 key 查中文名 → `cp -p` 保留属性 → 逐条 `ffprobe` 取时长。2026-12-08 全量导出过一次，513 条无一缺中文名。
+
+### 六层法：一次搭完的落点表
+
+《滁州西涧》（六帧 7.5 秒）的实际配法，可直接照抄改：
+
+| 层 | 素材 | 文件内取段 | 时间轴落点 | 落在哪几帧 | 实测电平 |
+|---|---|---|---|---|---|
+| 雨 | 倾盆暴雨 `Hard Rain`（9.6s） | 1.0–8.5s | 0.6 秒起涨，4.6 秒后收 | 全程，帧三渐强 | 帧四 −20.1 dB |
+| 鸟 | 森林 `Forest`（63.9s，自带鸟鸣） | 0.5–3.9s | 0.15–3.3s | **帧一、帧二** | 帧二 −20.4 dB |
+| 流水 | 淡水湖边 `Water Lake`（30s） | 2.0–9.0s | 1.8 秒起涨，5 秒后落 | 帧三起铺底 | 帧三 −29.7 dB |
+| 急流 | 瀑布声 `Big Waterfall`（14.5s） | 4.0–7.5s | 3.9–5.6s | **只在帧四** | −25.7 dB |
+| 雷 | 闷雷滚滚 `Thunder Roll`（19.3s） | 2.0–8.0s | **3.3–5.8s** | 压着帧四 | −24.0 dB |
+| 滴 | 洞穴滴水声 `Cave Water Drops`（34s） | 4.0–8.0s | 6.1s 起 | **帧六** | −34.3 dB |
+
+三条经验：
+
+1. **别让音效和画面同时“满”。** 雷和急流只在最响那一格出场，帧六只剩滴水，静才立得住。
+2. **雨是全片的底，包络要长。** 涨用 2.9 秒、落用 2.4 秒，起落一陡就成了开关声。
+3. **环境声只是底噪，别喧宾夺主。** 整体 mean 落在 −21 dB 左右、峰值 −6 dB 留余量即可。
+
+命令（六输入，每层自带落点与包络）：
+
+```bash
+ffmpeg -y \
+ -ss 1.0 -t 7.5 -i "Ambience/倾盆暴雨_Hard Rain.caf" \
+ -ss 2.0 -t 6.0 -i "Ambience/闷雷滚滚_Thunder Roll.caf" \
+ -ss 2.0 -t 7.0 -i "iMovie 音效/淡水湖边_Water Lake.mp3" \
+ -ss 4.0 -t 3.5 -i "Ambience/瀑布声_Big Waterfall.caf" \
+ -ss 0.5 -t 3.4 -i "Ambience/森林_Forest.caf" \
+ -ss 4.0 -t 4.0 -i "Ambience/洞穴滴水声_Cave Water Drops.caf" \
+ -filter_complex "\
+[0:a]aformat=channel_layouts=stereo,volume='1.60*(0.32+0.68*clip((t-0.6)/2.9,0,1)-0.88*clip((t-4.6)/2.4,0,1))':eval=frame[rain];\
+[1:a]aformat=channel_layouts=stereo,adelay=3300|3300,volume='0.60*clip((t-3.3)/1.0,0,1)*clip((5.8-t)/1.4,0,1)':eval=frame[thun];\
+[2:a]aformat=channel_layouts=stereo,adelay=200|200,volume='2.20*(0.16+0.84*clip((t-1.8)/1.9,0,1)-0.65*clip((t-5.0)/2.0,0,1))':eval=frame[stream];\
+[3:a]aformat=channel_layouts=stereo,adelay=3900|3900,volume='0.50*clip((t-3.9)/0.8,0,1)*clip((5.6-t)/1.1,0,1)':eval=frame[fall];\
+[4:a]aformat=channel_layouts=stereo,adelay=150|150,volume='1.95*(0.62*clip(t/0.45,0,1)-0.62*clip((t-2.4)/0.9,0,1))':eval=frame[birds];\
+[5:a]aformat=channel_layouts=stereo,adelay=6100|6100,volume='0.95*clip((t-6.1)/0.5,0,1)':eval=frame[drip];\
+[rain][thun][stream][fall][birds][drip]amix=inputs=6:normalize=0:duration=longest,\
+atrim=0:7.5,afade=t=in:st=0:d=0.3,afade=t=out:st=7.0:d=0.5,alimiter=limit=0.50:level=disabled[a]" \
+ -map "[a]" -ar 44100 -c:a pcm_s16le mix.wav
+```
+
+注意 `adelay` 要写在 `volume` **前面**：包络里的 `t` 是整条时间轴的时间，先定位再套包络，表达式才不用改。
+
+成品实测走向（编码后复测，确认没走形）：
+
+```
+t=0.2  -24.4 dB   帧一 幽草＋零星鸟叫
+t=1.2  -19.5 dB   帧二 鸟在叫（鸟层最清楚）
+t=2.6  -20.0 dB   帧三 雨密、水涨
+t=3.6  -20.6 dB   　　 雷进来、急流起
+t=4.4  -18.6 dB   帧四 最响：雨＋雷＋急流撞在一起
+t=5.4  -25.0 dB   帧五 雨落下去，雷走远
+t=6.4  -24.6 dB   帧六 只剩雨丝与滴水
+t=7.1  -45.5 dB   　　 收干净
+```
+
+### 库里的短板（要提前绕）
+
+- **没有鸣禽单音。** Animals 里只有海鸥、潜水鸟、猫头鹰、蟋蟀、蛙鸣、犬吠；想要"黄鹂在深树里鸣"，就从 `森林` 或 `丛林之声` 里取一段压进去——树里听得见看不清，反倒比一只笼子里的鸟更贴"深树鸣"。
+- **`电闪雷鸣 Thunder Clap` 慎用。** 一放惊雷，写雨的诗立刻变天气灾难片。写"晚来急"只用 `闷雷滚滚`。
+- **Jingles 是苹果自带配乐段落，200 条 184 MB。** 能听能用，但风格是欧美预告片那一路，跟古风画面配不上，别当 BGM 首选。
+
+### 备用：本地合成噪声（没有素材库时）
+
+不联网、不花积分，三层噪声叠：白噪声 `highpass=900,lowpass=7500` 做雨丝；褐噪声 `lowpass=420,highpass=70` 做水势；粉噪声 `lowpass=200,highpass=40` 做山谷底噪。包络写法与上面一致（`volume` 的帧级表达式 + `eval=frame`）。
 
 ```bash
 ffmpeg -y -filter_complex "\
@@ -113,16 +200,25 @@ volume='0.12':eval=frame[rumble];\
 alimiter=limit=0.85[a]" -map "[a]" -c:a pcm_s16le rain.wav
 ```
 
-《滁州西涧》的实测电平走向（成品里再测一遍，确认编码后没走形）：
+合成噪声电平飘、层次薄，能用但明显不如素材库。有素材库就别用这条。
 
+### 逐层验收（solo 一遍，别只看总电平）
+
+总电平对不代表每层都在。把每层单独渲染再测它该响的那一刻：
+
+```bash
+solo() { n="$1"; inp="$2"; ss="$3"; t="$4"; at="$5"; win="$6"; expr="$7"
+  ffmpeg -y -ss "$ss" -t "$t" -i "$inp" \
+   -af "aformat=channel_layouts=stereo,adelay=${at}|${at},volume='$expr':eval=frame,atrim=0:7.5" \
+   -ar 44100 -c:a pcm_s16le "/tmp/solo_$n.wav" >/dev/null 2>&1
+  printf "%-8s %ss 处 %s\n" "$n" "$win" \
+   "$(ffmpeg -hide_banner -ss $win -t 0.5 -i "/tmp/solo_$n.wav" -af volumedetect -f null - 2>&1 | grep mean_volume | sed 's/.*mean_volume: //')"
+}
+solo 雨 "Ambience/倾盆暴雨_Hard Rain.caf" 1.0 7.5 0 4.4 '1.60*(0.32+0.68*clip((t-0.6)/2.9,0,1)-0.88*clip((t-4.6)/2.4,0,1))'
+solo 鸟叫 "Ambience/森林_Forest.caf" 0.5 3.4 150 1.2 '1.95*(0.62*clip(t/0.45,0,1)-0.62*clip((t-2.4)/0.9,0,1))'
 ```
-t=0.2  -26.3 dB   帧一 雨刚落
-t=1.5  -22.1 dB   帧二
-t=3.0  -17.7 dB   帧三 雨密起来
-t=4.4  -15.6 dB   帧四 最响，水势层在这里推顶
-t=5.8  -18.2 dB   帧五 雨收了
-t=7.0  -31.7 dB   帧六 只剩余滴
-```
+
+《滁州西涧》六层的 solo 实测：雨 −20.1、雷 −24.0、流水 −29.7、急流 −25.7、鸟叫 −20.4、滴水 −34.3 dB。层与层相差 3 到 6 dB 是正常的；某一层测出来比这低十几 dB，就是包络写漏了或素材取段取错。
 
 ## 命令四：内嵌封面
 
@@ -174,7 +270,7 @@ for t in 1.35 2.55 3.75 4.95 6.15; do
 done
 ```
 
-四条数字全对才算完：帧数对得上、`attached_pic=1` 在、电平走向符合情绪、溶解处没有半张脸的穿帮。
+五条数字全对才算完：帧数对得上、`attached_pic=1` 在、整体电平走向符合情绪、**每一层 solo 出来都在它该响的地方**（见命令三的逐层验收）、溶解处没有半张脸的穿帮。
 
 ## 如果用户坚持要念白
 
