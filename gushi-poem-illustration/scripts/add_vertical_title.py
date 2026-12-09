@@ -12,10 +12,13 @@ map.tsv 示例（文件名与诗句之间一个 tab）：
   滁州西涧-帧一-幽草.png	独怜幽草涧边生
   滁州西涧-帧二-黄鹂.png	上有黄鹂深树鸣
 
-默认值按 1080×1920 竖版调好（《滁州西涧》实测）：
-  楷体 SC Bold、字身 70、字距 78、右边距 58、首字顶端 70、描影模糊 7px。
+默认值按 1080×1920 竖版定稿（《西南行》实测，手机端安全区）：
+  楷体 SC Bold、字身 80、字距 88、右边距 140、首字顶端 250、描影模糊 7px
+  → 七言末字底 858 px。封面标题用 --cover（108／116、右 190、顶 200）。
+  末字底上限 1150：顶 + 字距×(N-1) + 字身。
 
-只做右上一列，不压主体：出图时就把右上留空（天、云、远山），题字才不糊在树上。
+右距 140 是手机端的硬要求（右侧要给视频号按钮列留 ≥130 px），不是审美选择。
+题字可选：天空带不足就不配，不要为塞字缩到 60 以下。
 """
 import argparse
 import glob
@@ -49,7 +52,8 @@ def find_font():
 
 def vertical_title(base, line, font_path, size, step, right, top, index,
                    shadow_alpha=175, shadow_blur=7, color=(252, 251, 247, 255),
-                   sub=None, sub_size=44, sub_step=50, sub_gap=55, sub_drop=40):
+                   sub=None, sub_size=44, sub_step=50, sub_gap=55, sub_drop=40,
+                   plate=0, plate_blur=24, plate_color=(20, 24, 28), plate_pad=26):
     """把 line 逐字竖排在右上角，返回新图（RGB）。
 
     sub 不为空时走「标题两列」模式：line 在右列，sub（朝代·作者）在左列，
@@ -85,8 +89,25 @@ def vertical_title(base, line, font_path, size, step, right, top, index,
         put(sub_font, sub, sub_x, top + sub_drop,
             int(shadow_alpha * 0.86), (240, 238, 230, 235), ds, dl)
 
-    shadow = shadow.filter(ImageFilter.GaussianBlur(shadow_blur))
     out = base.convert('RGBA')
+    if plate > 0:
+        # 底衬盖住所有字列（含左列作者），坐标不动，只垫一层淡暗底
+        x0 = colx
+        x1 = colx + wmax
+        y1 = top + step * (len(line) - 1) + size
+        if sub:
+            sub_font = ImageFont.truetype(font_path, sub_size, index=index)
+            sub_w = max(sub_font.getbbox(c)[2] - sub_font.getbbox(c)[0] for c in sub)
+            sx = W - (right + wmax + sub_gap) - sub_w
+            x0 = min(x0, sx)
+            y1 = max(y1, top + sub_drop + sub_step * (len(sub) - 1) + sub_size)
+        under = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(under).rounded_rectangle(
+            [int(x0) - plate_pad, top - plate_pad, int(x1) + plate_pad, int(y1) + plate_pad],
+            radius=28, fill=tuple(plate_color) + (int(plate),))
+        out = Image.alpha_composite(out, under.filter(ImageFilter.GaussianBlur(plate_blur)))
+
+    shadow = shadow.filter(ImageFilter.GaussianBlur(shadow_blur))
     out = Image.alpha_composite(out, shadow)
     out = Image.alpha_composite(out, layer)
     return out.convert('RGB')
@@ -99,35 +120,38 @@ def main():
     ap.add_argument('--map', help='TSV：文件名<TAB>诗句（给目录用时）')
     ap.add_argument('--out-dir', help='输出目录，默认与输入同目录')
     ap.add_argument('--suffix', default='-题字')
-    ap.add_argument('--size', type=int, default=80, help='字身像素（正文默认 80；封面标题走 --cover）')
-    ap.add_argument('--step', type=int, default=88, help='字距像素（正文默认 88）')
-    ap.add_argument('--right', type=int, default=140, help='距右边缘像素（手机端安全值，右侧要给视频号按钮让出 ≥130 px）')
-    ap.add_argument('--top', type=int, default=250, help='首字顶端像素（正文默认 250，七言末字底落在 858 px）')
+    ap.add_argument('--size', type=int, default=None, help='字身像素（正文默认 80、封面 108；显式传入则优先于 --cover）')
+    ap.add_argument('--step', type=int, default=None, help='字距像素（正文默认 88、封面 116）')
+    ap.add_argument('--right', type=int, default=None, help='距右边缘像素（正文默认 140、封面 190；手机端右侧要留 ≥130 px）')
+    ap.add_argument('--top', type=int, default=None, help='首字顶端像素（正文默认 250、封面 200；显式传入则优先于 --cover）')
     ap.add_argument('--cover', action='store_true',
                     help='封面标题屏参数：108／116 号字，右 190 顶 200（封面字号大、位置更靠左更靠下，已定稿）')
     ap.add_argument('--regular', action='store_true', help='用楷体常规（默认粗体，暗底更清楚）')
     ap.add_argument('--font', help='直接指定字体文件')
+    ap.add_argument('--plate', type=int, default=0,
+                    help='淡暗底衬的 alpha（0 关，72 左右合适）：压在深色窗棂、辣椒串等花底上时用')
+    ap.add_argument('--plate-alpha', type=int, default=None, help='--plate 的别名')
     ap.add_argument('--sub', help='标题两列模式：左列写朝代·作者，如「唐·李商隐」')
     ap.add_argument('--sub-size', type=int, default=44, help='左列字身（默认 44）')
     ap.add_argument('--sub-gap', type=int, default=None, help='两列水平间距（正文默认 55、封面 100）')
     ap.add_argument('--sub-drop', type=int, default=None, help='左列比右列低多少（正文默认 40、封面 56）')
     args = ap.parse_args()
 
-    # 封面标题屏的定稿参数：字更大、位置更靠左更靠下
-    if args.cover:
-        args.size, args.step = 108, 116
-        args.right, args.top = 190, 200
-        if args.sub_size == 44:
-            args.sub_size = 62
-        if args.sub_gap is None:
-            args.sub_gap = 100
-        if args.sub_drop is None:
-            args.sub_drop = 56
-    else:
-        if args.sub_gap is None:
-            args.sub_gap = 55
-        if args.sub_drop is None:
-            args.sub_drop = 40
+    # 定稿参数按模式取默认值；显式传入的 --size/--step/--right/--top 一律优先，
+    # 不要再无条件覆盖（早先的写法让 --cover --top 470 静默失效）
+    body = dict(size=80, step=88, right=140, top=250, sub_size=44, sub_gap=55, sub_drop=40)
+    cover = dict(size=108, step=116, right=190, top=200, sub_size=62, sub_gap=100, sub_drop=56)
+    base_defaults = cover if args.cover else body
+    args.size = args.size if args.size is not None else base_defaults['size']
+    args.step = args.step if args.step is not None else base_defaults['step']
+    args.right = args.right if args.right is not None else base_defaults['right']
+    args.top = args.top if args.top is not None else base_defaults['top']
+    if args.sub_size == 44:  # 用户没改过 sub-size，才用模式默认
+        args.sub_size = base_defaults['sub_size']
+    if args.sub_gap is None:
+        args.sub_gap = base_defaults['sub_gap']
+    if args.sub_drop is None:
+        args.sub_drop = base_defaults['sub_drop']
 
     font_path = args.font or find_font()
     index = REGULAR_INDEX if args.regular else BOLD_INDEX
