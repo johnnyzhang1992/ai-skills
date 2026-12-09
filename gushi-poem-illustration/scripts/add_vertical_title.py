@@ -99,17 +99,35 @@ def main():
     ap.add_argument('--map', help='TSV：文件名<TAB>诗句（给目录用时）')
     ap.add_argument('--out-dir', help='输出目录，默认与输入同目录')
     ap.add_argument('--suffix', default='-题字')
-    ap.add_argument('--size', type=int, default=70, help='字身像素')
-    ap.add_argument('--step', type=int, default=78, help='字距像素')
+    ap.add_argument('--size', type=int, default=80, help='字身像素（正文默认 80；封面标题走 --cover）')
+    ap.add_argument('--step', type=int, default=88, help='字距像素（正文默认 88）')
     ap.add_argument('--right', type=int, default=140, help='距右边缘像素（手机端安全值，右侧要给视频号按钮让出 ≥130 px）')
-    ap.add_argument('--top', type=int, default=280, help='首字顶端像素（下移避开状态栏，七言末字底落在 812 px）')
+    ap.add_argument('--top', type=int, default=250, help='首字顶端像素（正文默认 250，七言末字底落在 858 px）')
+    ap.add_argument('--cover', action='store_true',
+                    help='封面标题屏参数：108／116 号字，右 190 顶 200（封面字号大、位置更靠左更靠下，已定稿）')
     ap.add_argument('--regular', action='store_true', help='用楷体常规（默认粗体，暗底更清楚）')
     ap.add_argument('--font', help='直接指定字体文件')
     ap.add_argument('--sub', help='标题两列模式：左列写朝代·作者，如「唐·李商隐」')
     ap.add_argument('--sub-size', type=int, default=44, help='左列字身（默认 44）')
-    ap.add_argument('--sub-gap', type=int, default=55, help='两列水平间距（默认 55，实测最舒服）')
-    ap.add_argument('--sub-drop', type=int, default=40, help='左列比右列低多少（默认 40）')
+    ap.add_argument('--sub-gap', type=int, default=None, help='两列水平间距（正文默认 55、封面 100）')
+    ap.add_argument('--sub-drop', type=int, default=None, help='左列比右列低多少（正文默认 40、封面 56）')
     args = ap.parse_args()
+
+    # 封面标题屏的定稿参数：字更大、位置更靠左更靠下
+    if args.cover:
+        args.size, args.step = 108, 116
+        args.right, args.top = 190, 200
+        if args.sub_size == 44:
+            args.sub_size = 62
+        if args.sub_gap is None:
+            args.sub_gap = 100
+        if args.sub_drop is None:
+            args.sub_drop = 56
+    else:
+        if args.sub_gap is None:
+            args.sub_gap = 55
+        if args.sub_drop is None:
+            args.sub_drop = 40
 
     font_path = args.font or find_font()
     index = REGULAR_INDEX if args.regular else BOLD_INDEX
