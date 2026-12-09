@@ -52,7 +52,7 @@ def find_font():
 
 def vertical_title(base, line, font_path, size, step, right, top, index,
                    shadow_alpha=175, shadow_blur=7, color=(252, 251, 247, 255),
-                   sub=None, sub_size=44, sub_step=50, sub_gap=55, sub_drop=40,
+                   sub=None, sub_size=44, sub_step=None, sub_gap=55, sub_drop=40,
                    plate=0, plate_blur=24, plate_color=(20, 24, 28), plate_pad=26):
     """把 line 逐字竖排在右上角，返回新图（RGB）。
 
@@ -60,6 +60,9 @@ def vertical_title(base, line, font_path, size, step, right, top, index,
     两列水平相距 sub_gap，左列顶端比右列低 sub_drop 像素、字号更小、颜色略淡。
     """
     W, H = base.size
+    # 左列作者的字距必须按它自己的字身推，固定 50 会小于 62 号字，字与字叠在一起
+    if sub_step is None:
+        sub_step = int(round(sub_size * 1.1))
     font = ImageFont.truetype(font_path, size, index=index)
     # 一列字的宽度取最宽那个字，让整列在一条竖线上居中
     wmax = max(font.getbbox(c)[2] - font.getbbox(c)[0] for c in line)
@@ -135,6 +138,7 @@ def main():
     ap.add_argument('--sub-size', type=int, default=44, help='左列字身（默认 44）')
     ap.add_argument('--sub-gap', type=int, default=None, help='两列水平间距（正文默认 55、封面 100）')
     ap.add_argument('--sub-drop', type=int, default=None, help='左列比右列低多少（正文默认 40、封面 56）')
+    ap.add_argument('--sub-step', type=int, default=None, help='左列字距（默认按左列字身的 1.1 倍自动推）')
     args = ap.parse_args()
 
     # 定稿参数按模式取默认值；显式传入的 --size/--step/--right/--top 一律优先，
