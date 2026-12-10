@@ -53,7 +53,8 @@ def find_font():
 def vertical_title(base, line, font_path, size, step, right, top, index,
                    shadow_alpha=175, shadow_blur=7, color=(252, 251, 247, 255),
                    sub=None, sub_size=44, sub_step=None, sub_gap=55, sub_drop=40,
-                   plate=0, plate_blur=24, plate_color=(20, 24, 28), plate_pad=26):
+                   plate=0, plate_blur=24, plate_color=(20, 24, 28), plate_pad=26,
+                   glow='dark'):
     """把 line 逐字竖排在右上角，返回新图（RGB）。
 
     sub 不为空时走「标题两列」模式：line 在右列，sub（朝代·作者）在左列，
@@ -73,13 +74,16 @@ def vertical_title(base, line, font_path, size, step, right, top, index,
     layer = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     dl = ImageDraw.Draw(layer)
 
+    # glow='light' 是亮底用的反色模式：白晕垫底、字用墨色（技能里定的亮区规则）
+    halo_rgb = (255, 255, 253) if glow == 'light' else (0, 0, 0)
+
     def put(fnt, text, cx, cy, sa, col, blur_target_draw, blur_target_layer):
         wm = max(fnt.getbbox(c)[2] - fnt.getbbox(c)[0] for c in text)
         y = cy
         for c in text:
             bb = fnt.getbbox(c)
             x = cx + (wm - (bb[2] - bb[0])) / 2 - bb[0]
-            blur_target_draw.text((x, y), c, font=fnt, fill=(0, 0, 0, sa))
+            blur_target_draw.text((x, y), c, font=fnt, fill=halo_rgb + (sa,))
             blur_target_layer.text((x, y), c, font=fnt, fill=col)
             y += (step if fnt is font else sub_step)
 
@@ -89,8 +93,9 @@ def vertical_title(base, line, font_path, size, step, right, top, index,
         sub_right = right + wmax + sub_gap
         sub_w = max(sub_font.getbbox(c)[2] - sub_font.getbbox(c)[0] for c in sub)
         sub_x = W - sub_right - sub_w
+        sub_col = (60, 58, 54, 235) if glow == 'light' else (240, 238, 230, 235)
         put(sub_font, sub, sub_x, top + sub_drop,
-            int(shadow_alpha * 0.86), (240, 238, 230, 235), ds, dl)
+            int(shadow_alpha * 0.86), sub_col, ds, dl)
 
     out = base.convert('RGBA')
     if plate > 0:
@@ -131,6 +136,8 @@ def main():
                     help='封面标题屏参数：108／116 号字，右 190 顶 200（封面字号大、位置更靠左更靠下，已定稿）')
     ap.add_argument('--regular', action='store_true', help='用楷体常规（默认粗体，暗底更清楚）')
     ap.add_argument('--font', help='直接指定字体文件')
+    ap.add_argument('--ink', action='store_true',
+                    help='亮底模式：墨色字配白晕。字区灰度 >150 时用，雪景、浅天亮底必用')
     ap.add_argument('--plate', type=int, default=0,
                     help='淡暗底衬的 alpha（0 关，72 左右合适）：压在深色窗棂、辣椒串等花底上时用')
     ap.add_argument('--plate-alpha', type=int, default=None, help='--plate 的别名')
@@ -184,10 +191,12 @@ def main():
 
     for src, text in jobs:
         im = Image.open(src)
+        ink_kw = dict(glow='light', color=(28, 26, 24, 255)) if args.ink else {}
         res = vertical_title(im, text, font_path, args.size, args.step,
                              args.right, args.top, index,
                              sub=args.sub, sub_size=args.sub_size,
-                             sub_gap=args.sub_gap, sub_drop=args.sub_drop)
+                             sub_gap=args.sub_gap, sub_drop=args.sub_drop,
+                             **ink_kw)
         d = args.out_dir or os.path.dirname(os.path.abspath(src))
         os.makedirs(d, exist_ok=True)
         stem, ext = os.path.splitext(os.path.basename(src))
