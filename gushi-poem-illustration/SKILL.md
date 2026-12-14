@@ -222,6 +222,7 @@ prompt 里主动排除更省事。古建筑题材固定加一句：
 - `references/acceptance-checklist.md`：验收清单。提交前六查、出图后八查、症状→改法索引
 - `references/style-spec.md`：风格规范。骨架六条、四条支线与变体的质感差异、按诗意选画风的对照表、反例清单、prompt 口诀
 - `references/workflow.md`：即梦 CLI 完整命令、prompt 模板、积分与画布注意事项
+- `references/qwen-wan-image-api.md`：**另一条出图通道**——千问／万相文生图 API（token-plan 网关）。三个实测可用的模型（`qwen-image-3.0-pro` 64–68 s／`wan2.7-image` 17 s／`wan2.7-image-pro`）、组图与选区编辑、`color_palette` 锁色调、三条走不通的路、计费口径未定
 - `references/video-assembly.md`：成片。参考视频为何是 2 fps、时长与节奏、推拉排法、硬切／溶解／环境声（iMovie 素材库六层法＋合成噪声备用）／内嵌封面的完整命令、五个坑、成品验收五查、念白排时与真生成视频的另一条路
 - `scripts/extract_frames.swift`：无 ffmpeg 环境下的视频抽帧脚本
 - `scripts/add_vertical_title.py`：后期题字。把一句诗竖排在图片右上角（楷体粗体、黑描影或白晕垫底），单张与整组两种用法。**正文默认 80／88、右 140、顶 250；封面加 `--cover` 自动切到 108／116、右 190、顶 200。** 标题过长时加 `--sub "唐·李商隐"` 走两列模式：右列题目、左列朝代作者，列距正文 55／封面 100，左列顶低正文 40／封面 56，字号小一号
