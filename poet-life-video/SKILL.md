@@ -1,98 +1,122 @@
 ---
 name: poet-life-video
-description: "诗人生平·竖屏解说视频（骨架版，未定稿）。输入一位诗人或一组诗人，复用 poet-life-illustrations 的 pages.yaml 作为内容层，产出 1080×1920 竖屏解说视频。当前只定了内容层与分镜裁剪（plan_video.py），出图、字幕、配音三块是开放问题，见 references/open-questions.md。触发词：诗人介绍视频、诗人小传视频、把诗人做成视频、四格长图转视频。"
+description: "诗人生平·竖屏解说视频（骨架版，画幅待定）。输入一位诗人或一组诗人，复用 poet-life-illustrations 的 pages.yaml 作内容层，一张图装 1–4 格重出插画，按画面加信息层（年龄·年号·大事·名句·人生转折），再据画面写稿配音合成。核心是密度预算：每镜信息单元 ≤4，旁白字数由总时长反推。触发词：诗人介绍视频、诗人小传视频、把诗人做成视频、四格长图转视频、诗人解说。"
 ---
 
-# 诗人生平 · 竖屏解说视频
+# 诗人生平 · 解说视频
 
-**状态：骨架。** 内容层与分镜裁剪能跑；表现层（画面、字幕、配音）尚未定稿，不要拿去出正式片。
+**状态：骨架。** 内容层、分镜裁剪、密度门禁、时间轴数学可用；出图与信息层排版未实现。
 
-## 这个技能解决什么
+输入一位诗人，产出一条解说视频。内容**不从零做**——直接吃 `poet-life-illustrations` 已产出的 `pages.yaml`（生平查证、四格文案、每格的 `scene` 全在里头）。
 
-`poet-life-illustrations` 产的是**给人划着读**的四格长图：一页 4 格、每格 24–40 字，信息密度按"读者会停下来看 10 秒"设计。
-
-直接把它录成视频（`poet-lifeline/scripts/record.py` 那种滚动）会得到一个**没人看得完**的东西——一屏 160 字，停留 3 秒，等于没写。
-
-所以这个技能不是"长图转视频"，是**换一种叙事介质**：
+这个技能解决的是**换介质**：
 
 | | 四格长图 | 本技能 |
 |---|---|---|
 | 阅读方式 | 读者控制节奏 | 节奏由旁白定 |
-| 信息载体 | 画面上的文字 | **声音** |
-| 单屏文字量 | 120–160 字 | 待定 |
-| 每页取几格 | 4 格全上 | **挑 1–2 格** |
-| 画幅 | 1080×1440（3:4） | 1080×1920（9:16） |
-| 总时长 | 不限 | 35–120 秒 |
+| 信息载体 | 画面上的文字 | 画面 + 信息层 + 声音 |
+| 每页取几格 | 4 格全上 | **按内容，1–4 格装进一张图** |
+| 单屏文字 | 120–160 字 | **密度预算 ≤4 单元** |
 
-**内容层完全复用**：多源查证、`sources.md`、`pages.yaml`、角色卡、史实门禁，都在母技能里做。本技能从 `pages.yaml` 起步。
+产物不是"会动的明信片"（那是 `gushi-poem-illustration`），是**会动的信息图**。
 
-## 流水线（当前进度）
+## 流程顺序是倒过来的
+
+```
+1. 裁分镜        plan_video.py，定每镜装哪几格
+2. 出画面        纯插画多格图，零文字
+3. 加信息层      看图排字：年龄·年号·大事·名句·转折
+4. 据画面写稿    ← 稿子迁就画面，不是画面迁就稿子
+5. 生成配音
+6. 配音与画面对齐，合成
+```
+
+**好处**：旁白不会写长——画面承载多少，稿子讲多少。
+**代价**：出图前没法用时长做预算；出完图才发现某镜该拆就得重出。所以**先出 1 张验证再铺开**。
+
+## 两条硬约束
+
+### 一、密度预算 ≤4 单元
+
+```
+预算 = 格数 + 每条大事×1 + 每句名句或判词×2   ≤ 4
+```
+
+时空定位（年龄·纪年）是角标，**不计**。超了只能减格或拆镜，不许缩字号。
+
+推论：**4 格镜不能再加任何叙述文字**——四格本身已经讲完一段因果。
+
+### 二、旁白字数由总时长反推
+
+```
+每镜字数 ≤ (120 − 头尾 − 镜数×0.85) ÷ 镜数 ÷ 0.40
+```
+
+| 镜数 | 6 | 10 | 14 |
+|---|---|---|---|
+| 每镜上限 | 33 字 | **26 字** | 17 字 |
+
+**镜数与每镜字数是反比**：想多讲就加镜，想长讲就砍镜。
+
+## 流水线
 
 | 步 | 做什么 | 状态 |
 |---|---|---|
-| 0 | 确认对象、朝代、生卒口径 —— 走母技能 | ✓ 复用 |
-| 1 | 多源查证 → `sources.md` —— 走母技能 | ✓ 复用 |
-| 2 | 写 `pages.yaml` —— 走母技能 | ✓ 复用 |
-| 3 | **裁成分镜** `storyboard.yaml` | ✓ `scripts/plan_video.py` |
-| 4 | 出竖版插画 | ✗ **待梳理** |
-| 5 | 写旁白 → TTS | ✗ **待梳理** |
-| 6 | 字幕与排版 | ✗ **待梳理** |
-| 7 | 合成成片 | ◐ `scripts/build_video.py` 桩，未实现 |
-| 8 | 复核与封面 | ✗ 待定 |
+| 0–2 | 确认对象、多源查证、写 `pages.yaml` | ✓ 走 `poet-life-illustrations` |
+| 3 | 裁分镜 → `storyboard.yaml` | ✓ `scripts/plan_video.py` |
+| 3b | 复查密度与写稿预算 | ✓ `plan_video --check` |
+| 4 | 出竖版多格插画 | ✗ **画幅未定**（9:16 / 16:9） |
+| 5 | 信息层排版 | ✗ 未实现 |
+| 6 | 写稿 → TTS | ✗ 形态未定 |
+| 7 | 合成 | ◐ 时间轴数学已验证，渲染是桩 |
 
-## 第 3 步：分镜裁剪（已实现）
+## 命令
 
 ```bash
-SK=~/.workbuddy/skills/poet-life-video
-cd "$SK"
+SK=~/.workbuddy/skills/poet-life-video; cd "$SK"
 
-python3 -m scripts.plan_video <母技能>/build/<slug>/comic/pages.yaml          # 自动挑，每页 1 镜
-python3 -m scripts.plan_video pages.yaml --per-page 2                          # 每页 2 镜
-python3 -m scripts.plan_video pages.yaml --pick p1:4,p2:2,p5:1                 # 手工指定
-python3 -m scripts.plan_video pages.yaml --emit                                # 只打 scene 段
-python3 -m scripts.plan_video pages.yaml --check                               # 只跑门禁
+# 分镜：默认每镜 2 格
+.venv/bin/python3 -m scripts.plan_video <母技能>/examples/li-bai-comic/pages.yaml --out build/x/storyboard.yaml
+
+# 混合格数（推荐——1 格装名句，2 格装对照，4 格装一段成长）
+.venv/bin/python3 -m scripts.plan_video pages.yaml --pick p1:1-4,p3:3,p5:1-2,p8:4 --out build/x/storyboard.yaml
+
+# 拿 scene 段去拼出图 prompt
+.venv/bin/python3 -m scripts.plan_video pages.yaml --emit
+
+# 填完 info 与旁白后复查（自动识别输入类型）
+.venv/bin/python3 -m scripts.plan_video build/x/storyboard.yaml --check
+
+# 排期
+.venv/bin/python3 -m scripts.build_video build/x/storyboard.yaml --plan-only
 ```
 
-自动挑格按三个信号打分：与页标题的字面重合、有没有人物、scene 的信息量。挑完**必须人工过一遍**——脚本不懂哪一格是这一页的落点。
+## 硬规则
 
-门禁查的是视频这一路的约束：镜数 5–14、单镜旁白 ≤44 字、字幕 ≤2 行 ×16 字、缺 scene、纯静物格预警。
-
-规则与打分依据见 `references/storyboard.md`。
-
-## 三处待梳理
-
-**在动下一步之前先把这三块想清楚**，否则会把母技能的做法错搬过来。详见 `references/open-questions.md`。
-
-1. **画面**——竖版插画从哪来？复用长图的横版切片（省钱、比例不合），还是每镜重出一张 9:16（4 积分/张、镜数×4）？画风要不要还是 Q 版三头身？
-2. **字幕**——旁白是主要信息通道，字幕要不要跟念白逐字一致？长句怎么断？位置在底部还是像诗词那样竖排？
-3. **配音**——诗人小传是**讲一个人的一生**，跟念一首诗完全不是一回事。语速、音色、要不要有"讲述者"的口气、要不要引诗句（引了就得处理多音字与文言白话混读）——都还没定。
-
-## 硬规则（已定的几条）
-
-- **不照读页面正文**。`plan_video.py` 生成的 `narration` 是**草稿**，是书面语，念出来硬，必须改写成口语。
-- **一屏一句**。镜数 = 旁白句数，别一张图罩两三句（母技能踩过，见 gushi 的 video-assembly）。
-- **画面带字就不许推拉**。字烤进图里再交给 `zoompan` 等于对文字重采样，笔画发虚。
-- **史实照抄母技能**：不用影视、游戏、AI 图作史料；不把后人评语讲成本人事实；让掉的异说记进 `sources.md` 不上正文。
-- **中文一个字都不让模型写**（母技能的核心分工，这条不变）。
+- **中文一个字都不让模型写**（母技能的核心分工，不变）。信息层全部 PIL 后期排。
+- **一张图装多格**，但**保持不密集**——密度 ≤4。
+- **时空定位每镜都要**：年 · 龄 · 纪年（天宝十四载 / 755），年龄按虚岁。这是观众跟着走的那条线。
+- **不照读页面正文**。`pages.yaml` 的 `text` 是书面语带考据，念出来硬。
+- **史实照抄母技能**：不用影视/游戏/AI 图作史料；不把后人评语讲成本人事实；异说记进 `sources.md` 不上正文。
+- **先出 1 张验证画风与格子，再整批**——出完图才发现要拆镜，重出就是 4 积分一格。
+- **信息层若烤进画面，该镜禁用推拉**（字被 `zoompan` 重采样必糊）。
 
 ## 资源
 
 | 文件 | 状态 |
 |---|---|
-| `scripts/plan_video.py` | ✓ 可用 |
-| `scripts/build_video.py` | ✗ 桩，等三块定完再写 |
-| `references/storyboard.md` | ✓ 分镜裁剪规则 |
-| `references/open-questions.md` | ✓ 三处待梳理的问题清单 |
-| `references/image-style.md` | 空 |
-| `references/narration.md` | 空 |
-| `references/subtitle.md` | 空 |
-| `references/video-spec.md` | 空 |
+| `scripts/plan_video.py` | ✓ 分镜 + 密度门禁 + 写稿预算 + 自动识别输入 |
+| `scripts/build_video.py` | ◐ 时间轴数学可用（两条成片反推验证），渲染是桩 |
+| `references/storyboard.md` | ✓ 格数选择、密度预算、信息层四类、写稿反推 |
+| `references/open-questions.md` | ✓ 已定三条 + 待定六条（A 画幅最上游） |
+| `references/image-style.md` `narration.md` `subtitle.md` `video-spec.md` | 空占位 |
+| `examples/li-bai/storyboard.yaml` | ✓ 10 镜 / 18 格 / 179 字 / 80 秒，`--check` 通过 |
 
 ## 与兄弟技能的边界
 
 | 要什么 | 用哪个 |
 |---|---|
-| 诗人四格科普**长图**（公众号划着看） | `poet-life-illustrations` |
-| 诗人一生一张**矢量长图**＋无声滚动视频 | `poet-lifeline` |
-| 一首**诗词**配成套插画／短片 | `gushi-poem-illustration` |
-| 一位诗人的**竖屏解说视频** | 本技能（未定稿） |
+| 诗人四格科普**长图** | `poet-life-illustrations` |
+| 诗人一生一张**矢量长图**＋无声滚动 | `poet-lifeline` |
+| 一首**诗词**配插画／"会动的明信片"短片 | `gushi-poem-illustration` |
+| 一位诗人的**解说视频**（会动的信息图） | 本技能（未定稿） |

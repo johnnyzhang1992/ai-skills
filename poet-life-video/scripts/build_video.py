@@ -83,18 +83,24 @@ def items(story):
     return out
 
 
-def visible_from(story, lead=0.30, tail=0.55):
-    """每镜完整可见时长。有音频用实测，没有用字数估算（只够做预算）。"""
+def visible_from(story, lead=0.30, tail=0.55, blank=5.0):
+    """每镜完整可见时长。
+
+    优先级：实测音频 > 显式 hold > 按旁白字数估 > 空白占位（流程是画面→稿→音，
+    分镜刚生出来时 narration 就是空的，此时不能用字数估，否则算出 1 秒多的假排期）。
+    """
     out = []
     for item in items(story):
         audio = os.path.join(story.get("_narr_dir", "narr"), f"{item['id']}.mp3")
-        narr = item.get("narration") or ""
+        narr = (item.get("narration") or "").strip()
         if os.path.exists(audio):
             out.append(round(lead + probe(audio) + tail, 3))
         elif item.get("hold"):
             out.append(float(item["hold"]))
+        elif narr:
+            out.append(round(lead + len(narr) * 0.40 + tail, 3))
         else:
-            out.append(round(lead + max(len(narr), 1) * 0.40 + tail, 3))
+            out.append(blank)
     return out
 
 
@@ -140,7 +146,8 @@ def main():
     for i, v in enumerate(t["visible"]):
         off = t["offsets"][i - 1] if i else 0.0
         src = "实测" if os.path.exists(os.path.join(a.narr, f"{its[i]['id']}.mp3")) \
-              else ("hold" if its[i].get("hold") else "估算")
+              else ("hold" if its[i].get("hold") else
+                    ("按稿" if (its[i].get("narration") or "").strip() else "占位"))
         print(f"{its[i]['id']:<12}{v:>8.2f}{t['segs'][i]:>8.2f}"
               f"{off:>9.2f}{t['bounds'][i]:>9.2f}{src:>8}")
     missing = [x["id"] for x in its

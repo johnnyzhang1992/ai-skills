@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""pages.yaml → storyboard.yaml：把四格长图裁成竖屏解说视频的分镜表与预算。
+"""pages.yaml → storyboard.yaml：把四格长图裁成竖屏解说的分镜表、密度预算与信息层骨架。
 
 用法：
     python3 -m scripts.plan_video <pages.yaml> [选项]
 
-    --pick p1:4,p2:2,p3:1   指定每页取哪一格（格号 1–4，左上→右上→左下→右下）
-    --per-page N            每页取 N 格，默认 1，按与页标题的贴合度自动挑
-    --auto                  等价于 --per-page 1（默认行为）
-    --out FILE              输出，默认与 pages.yaml 同目录的 storyboard.yaml
-    --emit                  只打印每镜的 scene 段（拿去拼出图 prompt）
-    --check                 只跑门禁，不写文件；有问题退出码 1
+    --group N          每镜装几格（1–4），默认 2
+    --pick p1:1-2,p2:4 指定每页取哪几格；不给则整页按 --group 切片
+    --out FILE         输出，默认与 pages.yaml 同目录的 storyboard.yaml
+    --emit             只打印每镜的出图段（拼成生图 prompt 用）
+    --check            只跑门禁；有问题退出码 1
 
-门禁查的是视频这一路的硬约束：旁白长度、字幕换行、镜数与时长、缺 scene。
-长图那一套文案校验仍回 poet-life-illustrations 的 `compose_comic --check`。
+流程顺序是 **画面 → 文字稿 → 配音 → 合成**，所以这里 `narration` 一律留空，
+等图出完、看清画面承载了什么再写。`info` 是信息层骨架，出图后逐镜填。
 """
 from __future__ import annotations
 
@@ -26,14 +25,11 @@ try:
 except ImportError:  # pragma: no cover
     sys.exit("需要 PyYAML：pip install PyYAML")
 
-# 竖屏解说视频的口径（依据见 references/storyboard.md）
-RATE = 0.40          # 旁白每字秒数（雄厚配音、0.85 倍速实测）
-LEAD = 0.30          # 镜头可见 → 开口
-TAIL = 0.55          # 读完 → 切走
-SUB_MAX_CHARS = 16   # 字幕一行上限（字号 56、左右各留 90 px）
-SUB_MAX_LINES = 2
-NARR_MAX = 44        # 单镜旁白字数上限，超了必须拆镜
+# 依据见 references/open-questions.md（已定部分）
+DENSITY_MAX = 4      # 每镜信息预算：格数 + 大事条数 + 2×(名句/判词) ≤ 4
 SHOT_MIN, SHOT_MAX = 5, 14
+SEC_PER_SHOT = 5.0   # 无稿时的粗估：每镜 5 秒
+RATE = 0.40          # 有稿后改用：秒/字（雄厚配音 0.85 倍速实测）
 
 
 def load(path):
@@ -46,26 +42,11 @@ def panels_of(page):
 
 
 def has_person(scene: str) -> bool:
-    """纯静物格判据：scene 里没有人物锚点。母技能记过——纯静物格会自己长出书童。"""
+    """纯静物格判据。母技能原话：纯静物格要删掉全部人物锚点，否则自己长出书童。"""
     kw = ("人", "僧", "道士", "青年", "女子", "妇人", "少年", "老", "童", "客",
           "官", "将", "兵", "农", "渔", "夫", "妻", "母", "儿", "女", "他", "伊",
           "群", "众", "侍", "仆")
     return any(k in scene for k in kw)
-
-
-def score(page, panel):
-    """这一格是不是这一页的落点：与页标题的字面重合 + 有无人物 + 信息量。"""
-    t = re.sub(r"[，。、；：！？“”\"'‘’\s]", "", page.get("title", ""))
-    p = re.sub(r"[，。、；：！？“”\"'‘’\s]", "", (panel.get("head", "") + panel.get("text", "")))
-    hit = sum(1 for c in set(t) if c in p)
-    s = len(panel.get("scene", ""))
-    return hit * 10 + (6 if has_person(panel.get("scene", "")) else 0) + min(s, 120) / 20
-
-
-def pick(page, per_page):
-    idx = sorted(range(1, len(panels_of(page)) + 1),
-                 key=lambda i: -score(page, panels_of(page)[i - 1]))
-    return sorted(idx[:per_page])
 
 
 def parse_pick(spec):
@@ -76,7 +57,7 @@ def parse_pick(spec):
             continue
         m = re.match(r"^(\w+):([\d\-]+)$", part)
         if not m:
-            sys.exit(f"--pick 格式错：{part}（应为 p1:4 或 p1:2-3）")
+            sys.exit(f"--pick 格式错：{part}（应为 p1:2-4 或 p1:4）")
         pid, rng = m.group(1), m.group(2)
         if "-" in rng:
             a, b = rng.split("-")
@@ -86,219 +67,279 @@ def parse_pick(spec):
     return out
 
 
-def draft_narration(page, panel):
-    """从格子正文起一版草稿。这是草稿，必须人工改写成口语——见 references/narration.md。"""
-    text = panel.get("text", "")
-    text = re.sub(r"[（(][^）)]{0,40}[）)]", "", text)      # 括注是考据，不上嘴
-    text = re.sub(r"[「」『』“”\"]", "", text)
-    return text.strip()
+def chunks(idxs, group):
+    return [idxs[i:i + group] for i in range(0, len(idxs), group)]
 
 
-def wrap_subtitle(text, max_chars=SUB_MAX_CHARS, max_lines=SUB_MAX_LINES):
-    """字幕断行：先按标点切，再按字数硬切。"""
-    parts = [p for p in re.split(r"(?<=[，。！？；：、])", text) if p.strip()]
-    lines, cur = [], ""
-    for p in parts:
-        if len(cur) + len(p) <= max_chars:
-            cur += p
-        else:
-            if cur:
-                lines.append(cur)
-            while len(p) > max_chars:
-                lines.append(p[:max_chars])
-                p = p[max_chars:]
-            cur = p
-    if cur:
-        lines.append(cur)
-    return lines[:max_lines], len(lines) > max_lines
-
-
-def est_seconds(narr):
-    return round(LEAD + max(len(narr), 1) * RATE + TAIL, 2)
-
-
-def build(data, per_page, picks):
+def build(data, group, picks):
     meta = data.get("meta", {}) or {}
-    pages = data.get("pages", []) or []
     shots = []
-
-    for page in pages:
+    for page in data.get("pages", []) or []:
         pid = page.get("id")
-        n = len(panels_of(page))
-        idxs = picks.get(pid) if picks else pick(page, per_page)
-        if not idxs:
+        ps = panels_of(page)
+        idxs = picks.get(pid) if picks else list(range(1, len(ps) + 1))
+        if picks and pid not in picks:
             continue
         for i in idxs:
-            if not (1 <= i <= n):
-                sys.exit(f"{pid} 没有第 {i} 格（本页只有 {n} 格）")
-            panel = panels_of(page)[i - 1]
-            narr = draft_narration(page, panel)
-            subs, overflow = wrap_subtitle(narr)
+            if not (1 <= i <= len(ps)):
+                sys.exit(f"{pid} 没有第 {i} 格（本页只有 {len(ps)} 格）")
+        for ci, chunk in enumerate(chunks(idxs, group)):
+            cells = []
+            for i in chunk:
+                p = ps[i - 1]
+                cells.append({"panel": i, "head": p.get("head", ""),
+                              "scene": p.get("scene", ""),
+                              "text": p.get("text", "")})
+            sid = pid if len(chunks(idxs, group)) == 1 else f"{pid}-{ci + 1}"
             shots.append({
-                "id": f"{pid}_{i}",
+                "id": sid,
                 "page": pid,
-                "panel": i,
-                "head": panel.get("head", ""),
                 "kicker": page.get("kicker", ""),
                 "title": page.get("title", ""),
-                "scene": panel.get("scene", ""),
-                "image": f"panels/{pid}_{i}.png",
-                "narration": narr,
-                "subtitle": subs,
-                "_overflow": overflow,
-                "zoom": "in",
-                "hold": None,
+                "cells": cells,
+                "image": f"sheets/{sid}.png",
+                "layout": LAYOUT_HINT.get(len(cells), "grid"),
+                "info": {"year": None, "age": None, "reign": "",
+                         "events": [], "quotes": [], "turn": ""},
+                "narration": "",       # 出完图再写
+                "zoom": "none",        # 信息层烤进画面就不许推拉
             })
-
-    total = round(sum(est_seconds(s["narration"]) for s in shots), 1)
-    return meta, shots, total
+    return meta, shots
 
 
-def budget(shots, total, style="即梦 seedream_5.5 1.5K"):
-    n = len(shots) + 2                     # + 标题屏 + 收束屏
+# 画幅未定，先给占位排法；定了 open-questions.md 的 A 再改
+LAYOUT_HINT = {1: "full", 2: "stack-2", 3: "stack-3", 4: "grid-2x2"}
+
+
+def density(s):
+    """格数 + 每条大事 1 + 每句名句/每段判词 2。时空定位是角标，不计。"""
+    info = s["info"]
+    return (len(s["cells"]) + len(info.get("events") or [])
+            + 2 * len(info.get("quotes") or []) + (2 if info.get("turn") else 0))
+
+
+def est_total(shots):
+    written = [s for s in shots if s["narration"]]
+    if not written:
+        return round(len(shots) * SEC_PER_SHOT, 1), "粗估（无稿，每镜 5 秒）"
+    sec = sum(0.30 + len(s["narration"]) * RATE + 0.55 for s in shots)
+    return round(sec, 1), "按稿估算"
+
+
+def budget(shots, total, note):
+    n = len(shots) + 2
+    cells = sum(len(s["cells"]) for s in shots)
+    chars = sum(len(s.get("narration") or "") for s in shots)
+    narr = f"旁白 {chars} 字" if chars else "旁白待写"
     return (f"镜数 {len(shots)}（+标题屏+收束屏 = {n} 屏）｜"
-            f"出图 {n} 张 ≈ {n * 4} 积分（{style}）｜"
-            f"旁白 {sum(len(s['narration']) for s in shots)} 字 ≈ {total} 秒｜"
-            f"TTS {n} 句 ≈ {n * 2} 积分")
+            f"出图 {n} 张装 {cells} 格 ≈ {n * 4} 积分｜{narr}｜"
+            f"预估 {total} 秒（{note}）")
+
+
+def narr_budget(n_shots, total_max=120.0, title=3.2, end=2.5,
+                lead=0.30, tail=0.55, rate=RATE):
+    """每镜旁白的字数上限，由**总时长上限反推**，不是拍一个固定值。
+
+    10 镜各写 40 字 = 169 秒，没人看完；同样 10 镜要压进 120 秒，
+    每镜只能讲 26 字。**镜数越多，每镜越短**——这是写稿前就该知道的数。
+    """
+    if n_shots <= 0:
+        return 0
+    avail = total_max - title - end - n_shots * (lead + tail)
+    return max(8, int(avail / n_shots / rate))
 
 
 def check(shots, total, strict=False):
-    """结构性问题一律拦；文案长度在规划阶段只提示，`--check` 才拦。
-
-    理由：`narration` 生成的是书面语草稿，本来就超长，必须人工改写。
-    规划时就报一堆 ✗ 会把真问题（缺 scene、镜数不对）淹掉。
-    """
     problems, warns = [], []
     if not (SHOT_MIN <= len(shots) <= SHOT_MAX):
-        problems.append(f"镜数 {len(shots)} 不在 {SHOT_MIN}–{SHOT_MAX}；"
-                        f"少了讲不清，多了没人看完")
+        problems.append(f"镜数 {len(shots)} 不在 {SHOT_MIN}–{SHOT_MAX}")
     if not (35 <= total <= 120):
-        warns.append(f"预估 {total} 秒，落在 35–120 秒之外——诗人小传的舒适区")
-    long_narr, long_sub = [], []
-    for s in shots:
-        L = len(s["narration"])
-        if L > NARR_MAX:
-            long_narr.append(f"{s['id']}({L})")
-        if not s["scene"]:
-            problems.append(f"{s['id']} 缺 scene，出不了图")
-        if s["_overflow"]:
-            long_sub.append(s["id"])
-        if not has_person(s["scene"]):
-            warns.append(f"{s['id']} 是纯静物格——出图时要删掉全部人物锚点，"
-                         f"否则模型自己长出一个书童")
-    if long_narr:
-        msg = (f"{len(long_narr)} 镜旁白 >{NARR_MAX} 字：{', '.join(long_narr[:5])}"
-               f"{' …' if len(long_narr) > 5 else ''}——单屏会超过 20 秒，改写时压到 44 字内")
+        warns.append(f"预估 {total} 秒，落在 35–120 秒之外")
+    budget_chars = narr_budget(len(shots))
+    over = [f"{s['id']}({len(s['narration'])})"
+            for s in shots if len(s.get("narration") or "") > budget_chars]
+    if over:
+        msg = (f"{len(over)} 镜旁白超预算 {budget_chars} 字/镜（由 120 秒上限反推）："
+               f"{', '.join(over[:5])}{' …' if len(over) > 5 else ''}"
+               f"——要么删字，要么砍镜；镜数与每镜字数是反比关系")
         (problems if strict else warns).append(msg)
-    if long_sub:
-        msg = (f"{len(long_sub)} 镜字幕超 {SUB_MAX_LINES} 行 ×{SUB_MAX_CHARS} 字："
-               f"{', '.join(long_sub[:5])}{' …' if len(long_sub) > 5 else ''}"
-               f"——旁白改短了这条自然消")
-        (problems if strict else warns).append(msg)
-    seen = {}
     for s in shots:
-        seen.setdefault(s["page"], []).append(s["id"])
-    for pid, ids in seen.items():
-        if len(ids) >= 3:
-            warns.append(f"{pid} 占了 {len(ids)} 镜，整片节奏会被这一页拖住")
+        d = density(s)
+        if d > DENSITY_MAX:
+            problems.append(
+                f"{s['id']} 信息预算 {d} > {DENSITY_MAX}"
+                f"（{len(s['cells'])} 格 + {len(s['info']['events'])} 大事 + "
+                f"{2 * len(s['info']['quotes']) + (2 if s['info']['turn'] else 0)} 长文）"
+                f"——减格或拆镜，别缩字号")
+        if len(s["cells"]) == DENSITY_MAX and (
+                s["info"]["events"] or s["info"]["quotes"] or s["info"]["turn"]):
+            problems.append(f"{s['id']} 已满 4 格，不能再加叙述文字，只留角标定位")
+        if not s["info"]["year"] and not s["info"]["reign"]:
+            (problems if strict else warns).append(
+                f"{s['id']} 缺时空定位（year/age/reign）")
+        for c in s["cells"]:
+            if not c["scene"]:
+                problems.append(f"{s['id']} 第 {c['panel']} 格缺 scene")
+            elif not has_person(c["scene"]):
+                warns.append(f"{s['id']} 第 {c['panel']} 格是纯静物——出图 prompt "
+                             f"里要删掉全部人物锚点")
+        if strict and not s["narration"]:
+            problems.append(f"{s['id']} 旁白未写")
+    if strict:
+        n = len(shots)
+        print(f"写稿预算：{n} 镜 → 每镜 ≤{budget_chars} 字（压进 120 秒）；"
+              f"想多讲就加镜，想长讲就砍镜")
     return problems, warns
 
 
-def dump_yaml(meta, shots, total, path, name_extra=""):
-    def esc(v):
-        return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
+def esc(v):
+    if isinstance(v, str):
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return json_inline(v)
 
-    out = ["# 由 plan_video.py 从 pages.yaml 生成，然后必须人工改：",
-           "#   narration → 改写成口语解说（现在的草稿是书面语正文，念着硬）",
-           "#   zoom      → 跟情绪走，前半 in 后半 out，转折那一镜开始 out",
-           "#   删镜/加镜 → 镜数 5–14，总长 35–120 秒",
-           "video:",
-           f"  name: {esc(meta.get('name', ''))}",
-           f"  subtitle: {esc(meta.get('subtitle', ''))}",
-           "  canvas: [1080, 1920]",
-           "  fps: 24",
-           "  transition: 0.4",
-           "",
-           "title:",
-           f"  image: panels/cover.png",
-           "  card: true",
-           f"  line: {esc(meta.get('name', ''))}",
-           f"  sub: {esc(meta.get('subtitle', ''))}",
-           "  narration: \"\"",
-           "  hold: 3.2",
-           "",
-           "shots:"]
+
+def json_inline(v):
+    import json
+    return json.dumps(v, ensure_ascii=False)
+
+
+def dump(meta, shots, path):
+    L = ["# 由 plan_video.py 从 pages.yaml 生成。人工要做的事，按顺序：",
+         "#   1. 删镜/并镜 —— 镜数 5–14；一页装几格按内容定，别一律 4 格",
+         "#   2. 填 info —— year/age/reign 定位，events 大事，quotes 名句，turn 转折",
+         "#      密度上限 4：格数 + 每条大事 1 + 每句名句或判词 2",
+         "#   3. 出图（见 --emit），看图写 narration，再生成配音",
+         "#   4. zoom 跟情绪走；信息层若烤进画面必须保持 none",
+         "video:",
+         f"  name: {esc(meta.get('name', ''))}",
+         f"  subtitle: {esc(meta.get('subtitle', ''))}",
+         "  canvas: [1080, 1920]      # 待定：open-questions.md 的 A",
+         "  fps: 24",
+         "  transition: 0.4",
+         "",
+         "title:",
+         "  image: sheets/cover.png",
+         "  card: true",
+         f"  line: {esc(meta.get('name', ''))}",
+         f"  sub: {esc(meta.get('subtitle', ''))}",
+         "  narration: \"\"",
+         "  hold: 3.2",
+         "",
+         "shots:"]
     for s in shots:
-        out += [
-            f"  - id: {s['id']}",
-            f"    page: {s['page']}",
-            f"    panel: {s['panel']}",
-            f"    head: {esc(s['head'])}",
-            f"    image: {s['image']}",
-            f"    scene: {esc(s['scene'])}",
-            f"    narration: {esc(s['narration'])}",
-            f"    subtitle: [{', '.join(esc(x) for x in s['subtitle'])}]",
-            f"    zoom: {s['zoom']}",
-        ]
-    out += ["", "end:",
-            "  image: panels/cover.png",
-            "  card: true",
-            "  line: \"\"",
-            "  narration: \"\"",
-            "  hold: 2.5", ""]
+        inf = s["info"]
+        L += [f"  - id: {s['id']}",
+              f"    page: {s['page']}",
+              f"    kicker: {esc(s['kicker'])}",
+              f"    title: {esc(s['title'])}",
+              f"    image: {s['image']}",
+              f"    layout: {s['layout']}",
+              f"    density: {density(s)} / {DENSITY_MAX}",
+              "    cells:"]
+        for c in s["cells"]:
+            L += [f"      - panel: {c['panel']}",
+                  f"        head: {esc(c['head'])}",
+                  f"        scene: {esc(c['scene'])}"]
+        L += ["    info:",
+              f"      year: {json_inline(inf['year'])}",
+              f"      age: {json_inline(inf['age'])}",
+              f"      reign: {esc(inf['reign'])}",
+              f"      events: {json_inline(inf['events'])}",
+              f"      quotes: {json_inline(inf['quotes'])}",
+              f"      turn: {esc(inf['turn'])}",
+              "    narration: \"\"",
+              f"    zoom: {s['zoom']}"]
+    L += ["", "end:", "  image: sheets/cover.png", "  card: true",
+          "  narration: \"\"", "  hold: 2.5", ""]
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(out))
+        f.write("\n".join(L))
+
+
+def looks_like_storyboard(data):
+    """自动识别输入：人工改完 storyboard.yaml 后要能复查密度与旁白，
+    不能只能从 pages.yaml 重跑（那会把填好的 info 冲掉）。"""
+    return isinstance(data, dict) and isinstance(data.get("shots"), list) \
+        and bool(data.get("shots")) and "cells" in (data["shots"][0] or {})
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("pages")
-    ap.add_argument("--pick", help="p1:4,p2:2,p3:1")
-    ap.add_argument("--per-page", type=int, default=1)
-    ap.add_argument("--auto", action="store_true")
+    ap.add_argument("pages", help="pages.yaml 或已填好的 storyboard.yaml")
+    ap.add_argument("--group", type=int, default=2, help="每镜装几格 1–4")
+    ap.add_argument("--pick", help="p1:1-2,p2:4")
     ap.add_argument("--out")
-    ap.add_argument("--emit", action="store_true", help="只打印每镜 scene 段")
+    ap.add_argument("--emit", action="store_true")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
 
-    if a.pick and a.per_page != 1:
-        sys.exit("--pick 与 --per-page 二选一")
+    if not (1 <= a.group <= 4):
+        sys.exit("--group 只能是 1–4")
 
     data = load(a.pages)
+
+    if looks_like_storyboard(data):
+        meta = data.get("video", {}) or {}
+        shots = data["shots"]
+        for s in shots:
+            s.setdefault("info", {})
+            for k in ("events", "quotes"):
+                s["info"].setdefault(k, [])
+            for k in ("year", "age", "reign", "turn"):
+                s["info"].setdefault(k, None if k in ("year", "age") else "")
+            s.setdefault("cells", [])
+        total, note = est_total(shots)
+        problems, warns = check(shots, total, strict=True)
+        print(f"复查：{meta.get('name', '')}｜{len(shots)} 镜｜{note}")
+        print(f"预算：{budget(shots, total, note)}")
+        for s in shots:
+            print(f"  {s['id']:<8} {len(s['cells'])} 格 · 预算 {density(s)}/{DENSITY_MAX}"
+                  f" · {s['info'].get('reign') or '—'}"
+                  f" · 旁白 {len(s.get('narration') or '')} 字")
+        for w in warns:
+            print(f"  ⚠ {w}")
+        for p in problems:
+            print(f"  ✗ {p}")
+        print("门禁不通过" if problems else "门禁通过：密度合规、定位齐全、旁白已写")
+        sys.exit(1 if problems else 0)
+
     picks = parse_pick(a.pick) if a.pick else None
-    meta, shots, total = build(data, a.per_page, picks)
+    meta, shots = build(data, a.group, picks)
 
     if a.emit:
         for s in shots:
-            print(f"--- {s['id']}  {s['head']} ---")
-            print(s["scene"])
+            n = len(s["cells"])
+            print(f"--- {s['id']}｜{n} 格｜{s['layout']} ---")
+            for i, c in enumerate(s["cells"], 1):
+                tag = {1: "", 2: f"第{i}格（{'上' if i == 1 else '下'}半）",
+                       4: f"第{i}格（{['左上', '右上', '左下', '右下'][i - 1]}）"}.get(n, f"第{i}格")
+                print(f"  {tag}：{c['scene']}")
             print()
-        print(f"# 共 {len(shots)} 镜；出图时竖版 9:16，风格头与角色卡照抄母技能，"
-              f"只把 scene 接在后面")
+        print(f"# 共 {len(shots)} 张图，装 {sum(len(s['cells']) for s in shots)} 格")
+        print("# 风格头与角色卡照抄母技能；拼版只写几何分割，别写「四格科普漫画」")
+        print("# 画幅待定（open-questions.md 的 A），定了才能写死每格尺寸")
         return
 
+    total, note = est_total(shots)
     problems, warns = check(shots, total, strict=a.check)
-    print(f"对象：{meta.get('name','')}（{meta.get('subtitle','')}）")
+    print(f"对象：{meta.get('name', '')}（{meta.get('subtitle', '')}）")
     print(f"来源：{a.pages}")
-    print(f"取镜：{len(shots)} 镜 → " + ", ".join(s["id"] for s in shots))
-    print(f"预算：{budget(shots, total)}")
+    print(f"分镜：{len(shots)} 镜，每镜装 {a.group} 格 → "
+          + ", ".join(f"{s['id']}({len(s['cells'])})" for s in shots))
+    print(f"预算：{budget(shots, total, note)}")
     for w in warns:
         print(f"  ⚠ {w}")
     for p in problems:
         print(f"  ✗ {p}")
 
     if a.check:
-        if problems:
-            print(f"门禁不通过：{len(problems)} 项")
-        else:
-            print(f"门禁通过：{len(shots)} 镜，旁白已改写、长度达标")
+        print("门禁不通过" if problems else "门禁通过：密度合规、定位齐全、旁白已写")
         sys.exit(1 if problems else 0)
 
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.pages)), "storyboard.yaml")
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    dump_yaml(meta, shots, total, out)
+    dump(meta, shots, out)
     print(f"写出：{out}")
-    print("下一步：改写 narration（别照读），再按 storyboard.md 出竖版插画。")
+    print("下一步：删并镜 → 填 info → 出图 → 看图写 narration → 配音 → 合成。")
 
 
 if __name__ == "__main__":

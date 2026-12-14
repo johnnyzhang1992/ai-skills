@@ -1,99 +1,259 @@
-# 由 plan_video.py 从 pages.yaml 生成，然后必须人工改：
-#   narration → 改写成口语解说（现在的草稿是书面语正文，念着硬）
-#   zoom      → 跟情绪走，前半 in 后半 out，转折那一镜开始 out
-#   删镜/加镜 → 镜数 5–14，总长 35–120 秒
+# 例：李白。10 镜、混合格数（1 格装名句与判词，2 格装对照）。
+# 旁白已压到 26 字/镜——这是由 120 秒上限反推出来的，不是文笔选择。
+# 时空定位（年/龄/纪年）做角标，不占密度；大事每条 1，名句与判词每条 2。
 video:
-  name: "李白"
-  subtitle: "701 — 762"
-  canvas: [1080, 1920]
+  name: 李白
+  subtitle: 701 — 762
+  canvas:
+  - 1080
+  - 1920
   fps: 24
   transition: 0.4
-
 title:
-  image: panels/cover.png
+  image: sheets/cover.png
   card: true
-  line: "李白"
-  sub: "701 — 762"
-  narration: ""
+  line: 李白
+  sub: 701 — 762
+  narration: 李白。七〇一，到七六二。
   hold: 3.2
-
 shots:
-  - id: p1_2
-    page: p1
-    panel: 2
-    head: "十五好剑术"
-    image: panels/p1_2.png
-    scene: "十八九岁的青年立在竹林间的空地上，腰间佩一把长剑，一身素白窄袖袍，身量已长开，回头看向画面外"
-    narration: "他自己说十五好剑术，遍干诸侯。蜀中任侠、手刃数人，都是他自述里的少年。"
-    subtitle: ["他自己说十五好剑术，遍干诸侯。", "蜀中任侠、手刃数人，"]
-    zoom: in
-  - id: p2_3
-    page: p2
-    panel: 3
-    head: "初入长安"
-    image: panels/p2_3.png
-    scene: "长安的坊墙下，一名白衣男子立在车马往来的街边，手里捏着一卷名刺，抬头看着高墙"
-    narration: "三十岁初到长安，干谒王公，没有回音。他写大道如青天，我独不得出。"
-    subtitle: ["三十岁初到长安，干谒王公，", "没有回音。他写大道如青天，"]
-    zoom: in
-  - id: p3_1
-    page: p3
-    panel: 1
-    head: "奉诏"
-    image: panels/p3_1.png
-    scene: "家中的庭院，一名四十岁的白衣男子仰头大笑，一手举着一纸空白诏书，妻子与两个儿女立在廊下"
-    narration: "天宝元年，他四十二岁，奉诏入京。走前写：仰天大笑出门去，我辈岂是蓬蒿人。"
-    subtitle: ["天宝元年，他四十二岁，奉诏入京。", "走前写：仰天大笑出门去，"]
-    zoom: in
-  - id: p4_4
-    page: p4
-    panel: 4
-    head: "赐金"
-    image: panels/p4_4.png
-    scene: "宫城的门洞前，一名白衣文士牵着一匹马，马背上驮着一只箱笼，一名内侍捧着两匹帛从阶上下来"
-    narration: "天宝三载，玄宗赐金放还。一年半的翰林生涯，到这里为止。"
-    subtitle: ["天宝三载，玄宗赐金放还。", "一年半的翰林生涯，到这里为止。"]
-    zoom: in
-  - id: p5_1
-    page: p5
-    panel: 1
-    head: "洛阳"
-    image: panels/p5_1.png
-    scene: "洛阳的街市，两名文士在酒肆门前拱手相遇，一人白衣宽袖、一人浅青衣，都留短须，身后车马与柳树"
-    narration: "天宝三载夏天，他在洛阳遇见杜甫。那年他四十四岁，杜甫三十三岁。"
-    subtitle: ["天宝三载夏天，他在洛阳遇见杜甫。", "那年他四十四岁，杜甫三十三岁。"]
-    zoom: in
-  - id: p6_3
-    page: p6
-    panel: 3
-    head: "乱起"
-    image: panels/p6_3.png
-    scene: "庐山的山谷，草庐前立着一名中年文士与一名成年女子，山下小路上有逃难的车马与人"
-    narration: "天宝十四载，安禄山反。他带着妻子南逃，在庐山屏风叠隐居。"
-    subtitle: ["天宝十四载，安禄山反。", "他带着妻子南逃，"]
-    zoom: in
-  - id: p7_2
-    page: p7
-    panel: 2
-    head: "兵败"
-    image: panels/p7_2.png
-    scene: "浔阳的狱中，土墙与木栅，一名中年文士坐在草席上，栅外一线天光落在地上，不画刑具与伤痕"
-    narration: "至德二载，永王兵败被杀。他按附逆论罪，下浔阳狱。"
-    subtitle: ["至德二载，永王兵败被杀。", "他按附逆论罪，下浔阳狱。"]
-    zoom: in
-  - id: p8_2
-    page: p8
-    panel: 2
-    head: "临路歌"
-    image: panels/p8_2.png
-    scene: "病榻旁，一名须发皆白的老者半卧在榻上，手里握着一支笔，案上摊着一张纯白的纸，窗外是青山"
-    narration: "宝应元年，他写下最后几句：大鹏飞兮振八裔，中天摧兮力不济。"
-    subtitle: ["宝应元年，他写下最后几句：", "大鹏飞兮振八裔，中天摧兮力不济。"]
-    zoom: in
-
+- id: p1-1
+  page: p1
+  kicker: 五岁入蜀
+  title: 蜀中二十年
+  image: sheets/p1-1.png
+  layout: stack-2
+  density: 2 / 4
+  cells:
+  - panel: 1
+    head: 碎叶
+    scene: 蜀中的山村，青莲乡的旧宅，土墙茅顶，院中一棵老树，远山与一条江，天光明亮
+  - panel: 2
+    head: 十五好剑术
+    scene: 十八九岁的青年立在竹林间的空地上，腰间佩一把长剑，一身素白窄袖袍，身量已长开，回头看向画面外
+  info:
+    year: 705
+    age: 5
+    reign: 神龙元年
+    events: []
+    quotes: []
+    turn: ''
+  narration: 生于碎叶，五岁随父亲潜回蜀中，住在青莲乡。
+  zoom: none
+- id: p1-2
+  page: p1
+  kicker: 五岁入蜀
+  title: 蜀中二十年
+  image: sheets/p1-2.png
+  layout: stack-2
+  density: 2 / 4
+  cells:
+  - panel: 3
+    head: 匡山读书
+    scene: 山中的书堂，木案上摊着几卷空白书与一把剑，窗外云海翻涌，屋角一只药炉冒着细烟
+  - panel: 4
+    head: 出三峡
+    scene: 江船正驶出峡谷，两侧山势渐低，前方是开阔的平野与大江，船头立着一名白衣青年，腰间佩剑
+  info:
+    year: 725
+    age: 25
+    reign: 开元十三年
+    events:
+    - 仗剑去国
+    quotes: []
+    turn: ''
+  narration: 匡山读了十年书。二十五岁，他仗剑去国。
+  zoom: in
+- id: p2
+  page: p2
+  kicker: 江陵遇道士
+  title: 江陵到长安
+  image: sheets/p2.png
+  layout: stack-2
+  density: 2 / 4
+  cells:
+  - panel: 3
+    head: 初入长安
+    scene: 长安的坊墙下，一名白衣男子立在车马往来的街边，手里捏着一卷名刺，抬头看着高墙
+  - panel: 4
+    head: 终南山
+    scene: 终南山的草庐，山雾漫过山腰，庐前空无一人，案上一卷空白书与一只酒壶
+  info:
+    year: 730
+    age: 30
+    reign: 开元十八年
+    events: []
+    quotes:
+    - 大道如青天，我独不得出
+    turn: ''
+  narration: 三十岁入长安，递名刺，没有回音。
+  zoom: in
+- id: p3
+  page: p3
+  kicker: 天宝元年
+  title: 四十二岁，城门开了
+  image: sheets/p3.png
+  layout: full
+  density: 1 / 4
+  cells:
+  - panel: 3
+    head: 御手调羹
+    scene: 宫殿内，一名白衣文士坐在案前，案上摆着食器，一名中年内侍捧着羹碗躬身；上首只有一道垂下的布帘与空御座，不画皇帝
+  info:
+    year: 742
+    age: 42
+    reign: 天宝元年
+    events:
+    - 奉诏入京
+    quotes:
+    - 仰天大笑出门去，我辈岂是蓬蒿人
+    turn: ''
+  narration: 天宝元年，四十二岁，奉诏入京。
+  zoom: in
+- id: p4-1
+  page: p4
+  kicker: 文学侍从
+  title: 一年半，只写诗
+  image: sheets/p4-1.png
+  layout: stack-2
+  density: 2 / 4
+  cells:
+  - panel: 1
+    head: 清平调
+    scene: 亭中的花树下，青袍文士执笔立在案前，案上铺着空白笺纸，两名宫人捧着砚台与酒器立在两侧
+  - panel: 2
+    head: 脱靴
+    scene: 宫殿的偏殿，青袍文士坐在案后伸出一只脚，一名穿内侍服的中年男子躬身；案上摊着空白诏纸
+  info:
+    year: 743
+    age: 43
+    reign: 天宝二载
+    events: []
+    quotes:
+    - 云想衣裳花想容
+    turn: ''
+  narration: 沉香亭赏牡丹，玄宗要新词。
+  zoom: in
+- id: p4-2
+  page: p4
+  kicker: 文学侍从
+  title: 一年半，只写诗
+  image: sheets/p4-2.png
+  layout: stack-2
+  density: 2 / 4
+  cells:
+  - panel: 3
+    head: 谗
+    scene: 夜的宫墙外，一名青袍文士独自立在墙下，抬头看着墙头伸出的一枝花，身后空无一人
+  - panel: 4
+    head: 赐金
+    scene: 宫城的门洞前，一名白衣文士牵着一匹马，马背上驮着一只箱笼，一名内侍捧着两匹帛从阶上下来
+  info:
+    year: 744
+    age: 44
+    reign: 天宝三载
+    events:
+    - 赐金放还
+    quotes: []
+    turn: ''
+  narration: 一年半，只写诗。天宝三载，赐金放还。
+  zoom: out
+- id: p5
+  page: p5
+  kicker: 洛阳相遇
+  title: 那一年，他遇见杜甫
+  image: sheets/p5.png
+  layout: stack-2
+  density: 2 / 4
+  cells:
+  - panel: 1
+    head: 洛阳
+    scene: 洛阳的街市，两名文士在酒肆门前拱手相遇，一人白衣宽袖、一人浅青衣，都留短须，身后车马与柳树
+  - panel: 2
+    head: 梁宋
+    scene: 秋日的原野，三名文士骑马并行，中间一人手擎弓，天上有雁阵，远处一座荒台与枯草
+  info:
+    year: 744
+    age: 44
+    reign: 天宝三载
+    events:
+    - 与杜甫相遇
+    - 同游梁宋
+    quotes: []
+    turn: ''
+  narration: 这年夏天，他在洛阳遇见杜甫。
+  zoom: in
+- id: p6
+  page: p6
+  kicker: 十年漫游
+  title: 十年，和一场乱
+  image: sheets/p6.png
+  layout: stack-2
+  density: 2 / 4
+  cells:
+  - panel: 2
+    head: 长安不见
+    scene: 高台上，白衣文士立在台边远望，天上有大块浮云遮住日头，台下是江与城郭，风把他的衣袖吹起
+  - panel: 3
+    head: 乱起
+    scene: 庐山的山谷，草庐前立着一名中年文士与一名成年女子，山下小路上有逃难的车马与人
+  info:
+    year: 755
+    age: 55
+    reign: 天宝十四载
+    events:
+    - 安史之乱
+    quotes: []
+    turn: ''
+  narration: 十年漫游，什么都没求成。天宝十四载，安禄山反。
+  zoom: in
+- id: p7
+  page: p7
+  kicker: 为君谈笑
+  title: 下山，然后下狱
+  image: sheets/p7.png
+  layout: stack-2
+  density: 2 / 4
+  cells:
+  - panel: 3
+    head: 夜郎
+    scene: 荒僻的山道上，一名五十八岁的文士背着行囊走在中间，前后各有一名差役同行，远处是层层山岭
+  - panel: 4
+    head: 白帝城
+    scene: 江峡中的小舟，船头立着一名须发斑白的文士，两岸高山夹江，晨光从峡口斜照进来
+  info:
+    year: 759
+    age: 59
+    reign: 乾元二年
+    events:
+    - 长流夜郎
+    - 白帝遇赦
+    quotes: []
+    turn: ''
+  narration: 因入永王幕府获罪，长流夜郎。到白帝城，赦书到了。
+  zoom: out
+- id: p8
+  page: p8
+  kicker: 当涂
+  title: 最后一程
+  image: sheets/p8.png
+  layout: full
+  density: 1 / 4
+  cells:
+  - panel: 4
+    head: 捉月
+    scene: 平静的江面，天上一轮明月，水中有月影，岸边石上落着一件白色外袍与一只酒壶，不画人
+  info:
+    year: 762
+    age: 62
+    reign: 宝应元年
+    events: []
+    quotes: []
+    turn: 正史没有这一笔，可人们愿意信
+  narration: 宝应元年，他卒于当涂，年六十二。
+  zoom: out
 end:
-  image: panels/cover.png
+  image: sheets/cover.png
   card: true
-  line: ""
-  narration: ""
+  narration: 一生九百多首，他把大唐写完了。
   hold: 2.5
