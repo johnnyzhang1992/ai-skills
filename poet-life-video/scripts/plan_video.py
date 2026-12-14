@@ -196,10 +196,12 @@ def check(shots, total, strict=False):
     over = [f"{s['id']}({len(s['narration'])})"
             for s in shots if len(s.get("narration") or "") > budget_chars]
     if over:
-        msg = (f"{len(over)} 镜旁白超预算 {budget_chars} 字/镜（由 120 秒上限反推）："
-               f"{', '.join(over[:5])}{' …' if len(over) > 5 else ''}"
-               f"——要么删字，要么砍镜；镜数与每镜字数是反比关系")
-        (problems if strict else warns).append(msg)
+        # 提示，不拦。旁白首先要是能说出口的完整句子；压不下去就让它长，
+        # 不要为了时长把句子写成电报体（2026-12-15 用户："不要被视频长度限制死"）。
+        warns.append(
+            f"{len(over)} 镜超过 {budget_chars} 字/镜的参考值（{budget_chars} 是把全部"
+            f"内容压进 120 秒算出来的）——按现在 {total} 秒成片即可，"
+            f"要压时长就砍镜，别砍句子")
     for s in shots:
         d = density(s)
         if d > DENSITY_MAX:
