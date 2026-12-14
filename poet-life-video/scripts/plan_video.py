@@ -98,7 +98,9 @@ def build(data, group, picks):
                 "title": page.get("title", ""),
                 "cells": cells,
                 "image": f"sheets/{sid}.png",
-                "layout": LAYOUT_HINT.get(len(cells), "grid"),
+                "layout": LAYOUTS[len(cells)]["name"],
+                "sheet_ratio": LAYOUTS[len(cells)]["ratio"],
+                "sheet_size": LAYOUTS[len(cells)]["size"],
                 "info": {"year": None, "age": None, "reign": "",
                          "events": [], "quotes": [], "turn": ""},
                 "narration": "",       # 出完图再写
@@ -107,14 +109,49 @@ def build(data, group, picks):
     return meta, shots
 
 
-# 画幅未定，先给占位排法；定了 open-questions.md 的 A 再改
-LAYOUT_HINT = {1: "full", 2: "stack-2", 3: "stack-3", 4: "grid-2x2"}
+# 竖屏 9:16（1080×1920）。出图只画格子，纸底由 PIL 垫——不在 prompt 里写"留白"，
+# 母技能记过：写留白会把天空和主体一起挤走。
+#
+#   格数  出图比例      每格          贴进 1080×1920 后的纸底   可放文字
+#   1     1:1   1080×1080            840 px                    4 行
+#   2     3:4   1080×720 ×2          480 px                    2 行
+#   3     9:16  1080×640 ×3            0                        只角标
+#   4     9:16  540×960  ×4            0                        只角标
+#
+# 关键推论：**要放大事或名句，这张图最多 2 格**。3 格以上格子就占满画面了。
+LAYOUTS = {
+    1: {"name": "full",     "ratio": "1:1",  "size": (1080, 1080), "cell": None,
+        "paper": 840, "text_lines": 4},
+    2: {"name": "stack-2",  "ratio": "3:4",  "size": (1080, 1440), "cell": (1080, 720),
+        "paper": 480, "text_lines": 2},
+    3: {"name": "stack-3",  "ratio": "9:16", "size": (1080, 1920), "cell": (1080, 640),
+        "paper": 0,   "text_lines": 0},
+    4: {"name": "grid-2x2", "ratio": "9:16", "size": (1080, 1920), "cell": (540, 960),
+        "paper": 0,   "text_lines": 0},
+}
+CELL_LABELS = {
+    2: ["上半", "下半"],
+    3: ["上段", "中段", "下段"],
+    4: ["左上", "右上", "左下", "右下"],
+}
+SPLIT_TEXT = {
+    2: "画面分为上下两个等高矩形，水平分割线在正中间",
+    3: "画面分为上中下三个等高矩形，两条水平分割线在三等分处",
+    4: "画面分为 2 行 2 列四个等大矩形，分割线在正中间",
+}
 
 
 def density(s):
     """格数 + 每条大事 1 + 每句名句/每段判词 2。时空定位是角标，不计。"""
     info = s["info"]
     return (len(s["cells"]) + len(info.get("events") or [])
+            + 2 * len(info.get("quotes") or []) + (2 if info.get("turn") else 0))
+
+
+def text_rows(s):
+    """信息层要占几行。大事一行，名句与判词两行。"""
+    info = s["info"]
+    return (len(info.get("events") or [])
             + 2 * len(info.get("quotes") or []) + (2 if info.get("turn") else 0))
 
 
@@ -171,9 +208,12 @@ def check(shots, total, strict=False):
                 f"（{len(s['cells'])} 格 + {len(s['info']['events'])} 大事 + "
                 f"{2 * len(s['info']['quotes']) + (2 if s['info']['turn'] else 0)} 长文）"
                 f"——减格或拆镜，别缩字号")
-        if len(s["cells"]) == DENSITY_MAX and (
-                s["info"]["events"] or s["info"]["quotes"] or s["info"]["turn"]):
-            problems.append(f"{s['id']} 已满 4 格，不能再加叙述文字，只留角标定位")
+        room = LAYOUTS.get(len(s["cells"]), LAYOUTS[4])["text_lines"]
+        need = text_rows(s)
+        if need > room:
+            problems.append(
+                f"{s['id']} 要放 {need} 行信息，但 {len(s['cells'])} 格的纸底只够 "
+                f"{room} 行——格子多了就没地方写字，减到 2 格以内或删文字")
         if not s["info"]["year"] and not s["info"]["reign"]:
             (problems if strict else warns).append(
                 f"{s['id']} 缺时空定位（year/age/reign）")
@@ -213,7 +253,7 @@ def dump(meta, shots, path):
          "video:",
          f"  name: {esc(meta.get('name', ''))}",
          f"  subtitle: {esc(meta.get('subtitle', ''))}",
-         "  canvas: [1080, 1920]      # 待定：open-questions.md 的 A",
+         "  canvas: [1080, 1920]",
          "  fps: 24",
          "  transition: 0.4",
          "",
@@ -309,15 +349,20 @@ def main():
     if a.emit:
         for s in shots:
             n = len(s["cells"])
-            print(f"--- {s['id']}｜{n} 格｜{s['layout']} ---")
+            lay = LAYOUTS[n]
+            print(f"--- {s['id']}｜{n} 格｜{lay['ratio']} {lay['size'][0]}×{lay['size'][1]}"
+                  f"｜纸底 {lay['paper']} px 可放 {lay['text_lines']} 行 ---")
+            if n > 1:
+                print(f"  分割：{SPLIT_TEXT[n]}")
+            lab = CELL_LABELS.get(n) or [f"第{k}段" for k in range(1, n + 1)]
             for i, c in enumerate(s["cells"], 1):
-                tag = {1: "", 2: f"第{i}格（{'上' if i == 1 else '下'}半）",
-                       4: f"第{i}格（{['左上', '右上', '左下', '右下'][i - 1]}）"}.get(n, f"第{i}格")
+                tag = f"第{i}格（{lab[i - 1]}）" if n > 1 else "整幅"
                 print(f"  {tag}：{c['scene']}")
             print()
         print(f"# 共 {len(shots)} 张图，装 {sum(len(s['cells']) for s in shots)} 格")
         print("# 风格头与角色卡照抄母技能；拼版只写几何分割，别写「四格科普漫画」")
-        print("# 画幅待定（open-questions.md 的 A），定了才能写死每格尺寸")
+        print("# 不在 prompt 里写留白——纸底由 PIL 垫，写留白会把天空和主体一起挤走")
+        print("# 竖版拼版未验证（母技能十二套跑的是横版 1536×1024），先出 1 张测串场")
         return
 
     total, note = est_total(shots)
