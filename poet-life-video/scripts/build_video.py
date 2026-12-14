@@ -113,15 +113,89 @@ def plan(story, trans=0.4):
 
 # ---------- 未定：渲染 ----------
 
-def render(*_a, **_kw):
-    sys.exit(
-        "渲染未实现（骨架阶段）。先回答 references/open-questions.md 里的三块：\n"
-        "  1. 画幅 9:16 还是 3:4  → 决定缩放链与能否复用长图素材\n"
-        "  2. 配音形态（谁在讲、多长、引不引诗）→ 决定段时长来源\n"
-        "  3. 字幕（逐字跟念白 / 只做章节卡）→ 决定叠层方式\n"
-        "定完再写：zoompan（3× 上采样消顿挫）、xfade 链、字幕透明层 overlay、\n"
-        "念白 amix、环境声六层包络、attached_pic 封面。\n"
-        "时间轴部分已经能用：加 --plan-only 只看排期。")
+def seg_filter(i, dur, zoom, fps, trans, draft=False):
+    """单镜的滤镜链：3× 上采样消 zoompan 取整顿挫，再缩回 1080×1920。"""
+    n = max(2, int(round(dur * fps)))
+    if zoom == "none":
+        amp, start, end = 0.0, 1.0, 1.0
+    elif zoom == "out":
+        start, end = 1.10, 1.00
+        amp = end - start
+    else:
+        start, end = 1.00, 1.06
+        amp = end - start
+    step = amp / (n - 1) if n > 1 else 0
+    if zoom == "none":
+        z = "1.0"
+    elif zoom == "out":
+        z = f"max({start:.6f}+({step:.8f})*on,{end:.6f})"
+    else:
+        z = f"min({start:.6f}+({step:.8f})*on,{end:.6f})"
+    if draft:
+        # 草稿：不 3× 上采样、推拉退化成定倍。实测单镜 11 秒：正式 48.5 s vs 草稿 1.9 s。
+        # 代价是推拉会有取整顿挫，但草稿就是看排期与叠层，不看推拉手感。
+        return (f"[{i}:v]scale=1080:1920:flags=bicubic,"
+                f"zoompan=z='{start:.4f}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                f":d=1:s=1080x1920:fps={fps},format=yuv420p,settb=1/{fps}[v{i}]")
+    return (f"[{i}:v]scale=3240:5760:flags=lanczos,"
+            f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+            f":d=1:s=2160x3840:fps={fps},"
+            f"scale=1080:1920:flags=lanczos,format=yuv420p,settb=1/{fps}[v{i}]")
+
+
+def render(story, tl, a):
+    """storyboard + 素材 → 成片。图取 info/（带信息层），没有就退回 sheets/。"""
+    fps = int(story.get("video", {}).get("fps", 24))
+    trans = tl.get("trans") or 0.4
+    its = items(story)
+    args, ins = [], []
+    for i, it in enumerate(its):
+        p = it.get("image", "")
+        cand = [os.path.join(a.info, os.path.basename(p)),
+                os.path.join(a.panels, os.path.basename(p)), p]
+        src = next((c for c in cand if c and os.path.exists(c)), None)
+        if not src:
+            sys.exit(f"缺图：{it['id']}（试过 {cand}）")
+        ins.append(src)
+        args += ["-loop", "1", "-framerate", str(fps), "-t", f"{tl['segs'][i]:.3f}", "-i", src]
+    nf = len(ins)
+    # 注意：不要再为叠层重复挂一遍 -loop 输入。ffmpeg 会真的去解码那批
+    # 全时长图像流（13 路 × 122 秒 = 十分钟），而叠层用的是单帧 PNG。
+
+    fc = [seg_filter(i, tl["segs"][i], its[i].get("zoom", "in"), fps, trans, a.draft)
+          for i in range(nf)]
+    prev, cum = "v0", tl["segs"][0]
+    for i in range(1, nf):
+        out = f"x{i}" if i < nf - 1 else "base"
+        fc.append(f"[{prev}][v{i}]xfade=transition=fade:duration={trans}:offset={tl['offsets'][i-1]:.3f}[{out}]")
+        prev = out
+    fc.append(f"[{prev}]tpad=stop_mode=clone:stop_duration=0.4,"
+              f"trim=0:{tl['total']:.3f},setpts=N/{fps}/TB[out]")
+
+    narr = [os.path.join(a.narr, f"{it['id']}.mp3") for it in its]
+    have = [i for i, x in enumerate(narr) if os.path.exists(x)]
+    if have:
+        for i in have:                      # 音频单独作为输入接在图之后
+            args += ["-i", narr[i]]
+        for i in have:
+            ms = int((tl["bounds"][i] + 0.30) * 1000)
+            fc.append(f"[{nf + have.index(i)}:a]aformat=channel_layouts=stereo,"
+                      f"adelay={ms}|{ms}[a{i}]")
+        fc.append("amix=inputs=%d:normalize=0:duration=longest,apad,atrim=0:%.3f,"
+                  "afade=t=in:st=0:d=0.4,afade=t=out:st=%.3f:d=0.9,"
+                  "alimiter=limit=0.50:level=disabled[amix]"
+                  % (len(have), tl["total"], max(0.0, tl["total"] - 1.0)))
+    cmd = ["ffmpeg", "-y", "-loglevel", "error"] + args + [
+        "-filter_complex", ";".join(fc), "-map", "[out]"]
+    cmd += ["-map", "[amix]", "-c:a", "aac", "-b:a", "192k", "-ar", "44100"] if have else ["-an"]
+    preset = "veryfast" if a.draft else "medium"
+    cmd += ["-c:v", "libx264", "-crf", "20" if a.draft else "18", "-preset", preset, "-pix_fmt", "yuv420p",
+            "-r", str(fps), "-movflags", "+faststart", a.out]
+    print(f"渲染 {a.out}（{nf} 屏 · {tl['total']} s · "
+          f"{'有配音 ' + str(len(have)) + ' 句' if have else '无声草稿'}）")
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit("ffmpeg 失败：\n" + r.stderr[-1500:])
 
 
 def main():
@@ -132,6 +206,9 @@ def main():
     ap.add_argument("--out", default="out.mp4")
     ap.add_argument("--trans", type=float, default=None, help="溶解秒数，默认取 storyboard 里的值")
     ap.add_argument("--plan-only", action="store_true", help="只打印时间轴，不渲染")
+    ap.add_argument("--draft", action="store_true",
+                    help="草稿：跳过 3× 上采样与逐帧推拉，veryfast 编码，快一个数量级")
+    ap.add_argument("--info", default="info", help="带信息层的图目录（优先于 --panels）")
     a = ap.parse_args()
 
     with open(a.storyboard, encoding="utf-8") as f:

@@ -141,18 +141,25 @@ SPLIT_TEXT = {
 }
 
 
+QUOTE_MAX = 2         # 右上竖排名句上限，独立额度，不占卡片预算
+
+
 def density(s):
-    """格数 + 每条大事 1 + 每句名句/每段判词 2。时空定位是角标，不计。"""
+    """卡片预算 = 格数 + 每条大事 1 + 每条作品 1 + 判词 2。
+
+    名句不进卡片——它排在右上角竖排，是另一块地方，所以走 QUOTE_MAX 单独限。
+    时空定位是角标，不计。
+    """
     info = s["info"]
     return (len(s["cells"]) + len(info.get("events") or [])
-            + 2 * len(info.get("quotes") or []) + (2 if info.get("turn") else 0))
+            + len(info.get("works") or []) + (2 if info.get("turn") else 0))
 
 
 def text_rows(s):
-    """信息层要占几行。大事一行，名句与判词两行。"""
+    """底部卡片要占几行。大事与作品各一行，判词两行。名句在右上，不算。"""
     info = s["info"]
-    return (len(info.get("events") or [])
-            + 2 * len(info.get("quotes") or []) + (2 if info.get("turn") else 0))
+    return (len(info.get("events") or []) + len(info.get("works") or [])
+            + (2 if info.get("turn") else 0))
 
 
 def est_total(shots):
@@ -203,12 +210,16 @@ def check(shots, total, strict=False):
             f"内容压进 120 秒算出来的）——按现在 {total} 秒成片即可，"
             f"要压时长就砍镜，别砍句子")
     for s in shots:
+        if len(s["info"].get("quotes") or []) > QUOTE_MAX:
+            problems.append(f"{s['id']} 右上竖排 {len(s['info']['quotes'])} 句 > {QUOTE_MAX}"
+                            f"——竖排区放不下，删一句")
         d = density(s)
         if d > DENSITY_MAX:
             problems.append(
                 f"{s['id']} 信息预算 {d} > {DENSITY_MAX}"
                 f"（{len(s['cells'])} 格 + {len(s['info']['events'])} 大事 + "
-                f"{2 * len(s['info']['quotes']) + (2 if s['info']['turn'] else 0)} 长文）"
+                f"{len(s['info'].get('works') or [])} 作品 + "
+                f"{2 if s['info']['turn'] else 0} 判词）"
                 f"——减格或拆镜，别缩字号")
         room = LAYOUTS.get(len(s["cells"]), LAYOUTS[4])["text_lines"]
         need = text_rows(s)
