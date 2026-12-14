@@ -87,6 +87,11 @@ def paint(img_cols, layer, fill, alpha=None, blur=0):
             y += step
 
 
+def rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
 def measure(path, x0=None, x1=None, lo=520, hi=980):
     """第一条「连续 25 px 暗于 120」的线 = 主体顶端。
     判据必须用暗像素——行均值会把天空的蓝白渐变误判成实景。"""
@@ -125,7 +130,14 @@ def main():
     ap.add_argument("--bio-size", type=int, default=52)
     ap.add_argument("--bio-step", type=int, default=74)
     ap.add_argument("--bio-margin", type=int, default=90)
-    ap.add_argument("--bio-ink", action="store_true", help="简介用墨字白晕（亮底）；默认白字黑描影（暗底）")
+    ap.add_argument("--bio-wrap", type=int, default=0, help="按此像素宽自动折行（词条式整段）")
+    ap.add_argument("--bio-center", action="store_true", help="卡片内每行居中（默认左对齐＋内边距）")
+    ap.add_argument("--bio-color", default="2E1F14", help="简介字色 RGB 十六进制，默认深墨")
+    ap.add_argument("--card-pad", type=int, default=46, help="卡片左右内边距")
+    ap.add_argument("--card-pad-v", type=int, default=0, help="卡片上下内边距，0=同左右")
+    ap.add_argument("--card-radius", type=int, default=10)
+    ap.add_argument("--card-alpha", type=int, default=255, help="卡片不透明度；要透出画面就降到 235 左右")
+    ap.add_argument("--card-fill", default="F6F1E7", help="卡片底色 RGB 十六进制，默认米白")
     ap.add_argument("--plate-bleed", action="store_true", help="底衬左缘出画，只留右边界")
     ap.add_argument("--plate-feather", type=int, default=2, help="底衬羽化像素；给 28–40 就变成柔光、看不出矩形")
     ap.add_argument("--plate", type=int, default=0, help="纸底衬透明度 0=不加，建议 190–215")
@@ -161,38 +173,60 @@ def main():
         raise SystemExit("字层全透明——字体没有中文字形，成品会一个字都没有")
     out = Image.alpha_composite(base.convert("RGBA"), under)
     out = Image.alpha_composite(out, over)
-    # 底部简介块：横排，可加米白纸底衬
+    # 底部简介卡片：纯色、水平居中、文字带内边距，不羽化不晕影
     if a.bio:
         lines = [x.strip() for x in a.bio.split("|") if x.strip()]
-        if a.plate:
-            pl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        if a.bio_wrap:                      # 按像素宽自动折行，排成词条式一整段
             f0 = kaiti(a.bio_size)
-            wmax = max(ImageDraw.Draw(pl).textlength(t, font=f0) for t in lines)
-            x0 = -40 if a.plate_bleed else a.bio_margin
-            y0 = a.bio_top - 34
-            y1 = a.bio_top + a.bio_step * (len(lines) - 1) + a.bio_size + 30
-            x1 = x0 + wmax + (44 if a.plate_bleed else 68)
-            ImageDraw.Draw(pl).rounded_rectangle(
-                (x0, y0, x1, y1), radius=22, fill=(246, 241, 231, a.plate))
-            out = Image.alpha_composite(out, pl.filter(ImageFilter.GaussianBlur(a.plate_feather)))
-        bl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        db = ImageDraw.Draw(bl)
-        for i, t in enumerate(lines):
-            f = kaiti(a.bio_size if i == 0 else a.bio_size - 6)
-            y = a.bio_top + i * a.bio_step
-            if a.bio_ink:
-                hs = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-                ImageDraw.Draw(hs).text(((42 if a.plate_bleed else a.bio_margin) + 2, y + 2), t, font=f, fill=(0, 0, 0, 235))
-                bl = Image.alpha_composite(bl, hs.filter(ImageFilter.GaussianBlur(7)))
-                db = ImageDraw.Draw(bl)
-                db.text((max(a.bio_margin, 40) if not a.plate_bleed else 40, y), t, font=f, fill=(30, 27, 24, 255))
+            dt = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+            text = "".join(lines)
+            STOP = "，。、；：）」"
+            wrapped, cur, last_stop = [], "", -1
+            for i, ch in enumerate(text):
+                if dt.textlength(cur + ch, font=f0) > a.bio_wrap and cur:
+                    # 优先退到最近的标点后断行，避免把「字太白」切成「字太／白」
+                    if last_stop > len(cur) - 5:
+                        cut = last_stop + 1
+                    else:
+                        cut = len(cur)
+                    wrapped.append(cur[:cut].rstrip())
+                    cur = (cur[cut:] + ch).lstrip("，。、；：）")
+                    last_stop = -1
+                else:
+                    cur += ch
+                if ch in STOP:
+                    last_stop = len(cur) - 1
+            if cur:
+                wrapped.append(cur)
+            lines = wrapped
+        fonts = [kaiti(a.bio_size if i == 0 else a.bio_size - 4) for i in range(len(lines))]
+        widths = [ImageDraw.Draw(Image.new("RGBA", (1, 1))).textlength(t, font=f)
+                  for t, f in zip(lines, fonts)]
+        padh, padv = a.card_pad, a.card_pad_v or a.card_pad
+        n = len(lines)
+        body = a.bio_step * (n - 1) + a.bio_size
+        cardw = int(max(widths)) + 2 * padh
+        cardh = body + 2 * padv
+        x0 = (W - cardw) // 2                       # 水平居中
+        y0 = a.bio_top
+        card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(card).rounded_rectangle(
+            (x0, y0, x0 + cardw, y0 + cardh), radius=a.card_radius,
+            fill=rgb(a.card_fill) + (a.card_alpha,))
+        out = Image.alpha_composite(out, card)       # 不模糊：边缘干净利落
+
+        tx = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        dt = ImageDraw.Draw(tx)
+        for i, (t, f, w) in enumerate(zip(lines, fonts, widths)):
+            y = y0 + padv + i * a.bio_step
+            if a.bio_center:
+                x = x0 + (cardw - w) / 2             # 行内居中
             else:
-                hs = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-                ImageDraw.Draw(hs).text(((42 if a.plate_bleed else a.bio_margin) + 2, y + 2), t, font=f, fill=(0, 0, 0, 240))
-                bl = Image.alpha_composite(bl, hs.filter(ImageFilter.GaussianBlur(8)))
-                db = ImageDraw.Draw(bl)
-                db.text((max(a.bio_margin, 40) if not a.plate_bleed else 40, y), t, font=f, fill=(252, 251, 247, 255))
-        out = Image.alpha_composite(out, bl)
+                x = x0 + padh
+            dt.text((x, y), t, font=f, fill=rgb(a.bio_color) + (255,))
+        out = Image.alpha_composite(out, tx)
+        print(f"卡片 x {x0}–{x0 + cardw}（居中）y {y0}–{y0 + cardh}｜"
+              f"内边距 {padh}/{padv}｜最宽行 {int(max(widths))} px")
 
     outp = a.out or os.path.splitext(a.image)[0] + "-题字.png"
     out.convert("RGB").save(outp)
