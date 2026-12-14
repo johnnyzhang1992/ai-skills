@@ -1,0 +1,99 @@
+# 由 plan_video.py 从 pages.yaml 生成，然后必须人工改：
+#   narration → 改写成口语解说（现在的草稿是书面语正文，念着硬）
+#   zoom      → 跟情绪走，前半 in 后半 out，转折那一镜开始 out
+#   删镜/加镜 → 镜数 5–14，总长 35–120 秒
+video:
+  name: "李白"
+  subtitle: "701 — 762"
+  canvas: [1080, 1920]
+  fps: 24
+  transition: 0.4
+
+title:
+  image: panels/cover.png
+  card: true
+  line: "李白"
+  sub: "701 — 762"
+  narration: ""
+  hold: 3.2
+
+shots:
+  - id: p1_2
+    page: p1
+    panel: 2
+    head: "十五好剑术"
+    image: panels/p1_2.png
+    scene: "十八九岁的青年立在竹林间的空地上，腰间佩一把长剑，一身素白窄袖袍，身量已长开，回头看向画面外"
+    narration: "他自己说十五好剑术，遍干诸侯。蜀中任侠、手刃数人，都是他自述里的少年。"
+    subtitle: ["他自己说十五好剑术，遍干诸侯。", "蜀中任侠、手刃数人，"]
+    zoom: in
+  - id: p2_3
+    page: p2
+    panel: 3
+    head: "初入长安"
+    image: panels/p2_3.png
+    scene: "长安的坊墙下，一名白衣男子立在车马往来的街边，手里捏着一卷名刺，抬头看着高墙"
+    narration: "三十岁初到长安，干谒王公，没有回音。他写大道如青天，我独不得出。"
+    subtitle: ["三十岁初到长安，干谒王公，", "没有回音。他写大道如青天，"]
+    zoom: in
+  - id: p3_1
+    page: p3
+    panel: 1
+    head: "奉诏"
+    image: panels/p3_1.png
+    scene: "家中的庭院，一名四十岁的白衣男子仰头大笑，一手举着一纸空白诏书，妻子与两个儿女立在廊下"
+    narration: "天宝元年，他四十二岁，奉诏入京。走前写：仰天大笑出门去，我辈岂是蓬蒿人。"
+    subtitle: ["天宝元年，他四十二岁，奉诏入京。", "走前写：仰天大笑出门去，"]
+    zoom: in
+  - id: p4_4
+    page: p4
+    panel: 4
+    head: "赐金"
+    image: panels/p4_4.png
+    scene: "宫城的门洞前，一名白衣文士牵着一匹马，马背上驮着一只箱笼，一名内侍捧着两匹帛从阶上下来"
+    narration: "天宝三载，玄宗赐金放还。一年半的翰林生涯，到这里为止。"
+    subtitle: ["天宝三载，玄宗赐金放还。", "一年半的翰林生涯，到这里为止。"]
+    zoom: in
+  - id: p5_1
+    page: p5
+    panel: 1
+    head: "洛阳"
+    image: panels/p5_1.png
+    scene: "洛阳的街市，两名文士在酒肆门前拱手相遇，一人白衣宽袖、一人浅青衣，都留短须，身后车马与柳树"
+    narration: "天宝三载夏天，他在洛阳遇见杜甫。那年他四十四岁，杜甫三十三岁。"
+    subtitle: ["天宝三载夏天，他在洛阳遇见杜甫。", "那年他四十四岁，杜甫三十三岁。"]
+    zoom: in
+  - id: p6_3
+    page: p6
+    panel: 3
+    head: "乱起"
+    image: panels/p6_3.png
+    scene: "庐山的山谷，草庐前立着一名中年文士与一名成年女子，山下小路上有逃难的车马与人"
+    narration: "天宝十四载，安禄山反。他带着妻子南逃，在庐山屏风叠隐居。"
+    subtitle: ["天宝十四载，安禄山反。", "他带着妻子南逃，"]
+    zoom: in
+  - id: p7_2
+    page: p7
+    panel: 2
+    head: "兵败"
+    image: panels/p7_2.png
+    scene: "浔阳的狱中，土墙与木栅，一名中年文士坐在草席上，栅外一线天光落在地上，不画刑具与伤痕"
+    narration: "至德二载，永王兵败被杀。他按附逆论罪，下浔阳狱。"
+    subtitle: ["至德二载，永王兵败被杀。", "他按附逆论罪，下浔阳狱。"]
+    zoom: in
+  - id: p8_2
+    page: p8
+    panel: 2
+    head: "临路歌"
+    image: panels/p8_2.png
+    scene: "病榻旁，一名须发皆白的老者半卧在榻上，手里握着一支笔，案上摊着一张纯白的纸，窗外是青山"
+    narration: "宝应元年，他写下最后几句：大鹏飞兮振八裔，中天摧兮力不济。"
+    subtitle: ["宝应元年，他写下最后几句：", "大鹏飞兮振八裔，中天摧兮力不济。"]
+    zoom: in
+
+end:
+  image: panels/cover.png
+  card: true
+  line: ""
+  narration: ""
+  hold: 2.5

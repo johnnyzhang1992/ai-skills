@@ -1,0 +1,11 @@
+[project]
+name = "poet-life-video"
+version = "0.0.1"
+description = "Poet life vertical narrated video skill (skeleton)"
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6.0", "Pillow>=10.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
