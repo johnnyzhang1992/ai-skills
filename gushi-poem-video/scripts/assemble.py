@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""一条命令合成：画面叠化 + 三层音频（视频音效 ducking / 环境声 / 旁白）+ 响度归一。
+
+  python3 assemble.py --pic title.png:4500 vid/v1.mp4 vid/v2.mp4 vid/v3.mp4 vid/v4.mp4 full.png:4000 \
+      --narr n0.m4a:500 n1.m4a:4700 n2.m4a:11800 n3.m4a:15900 n4.m4a:20000 \
+      --amb amb.mp3 --amb-vol 0.62 --sfx-vol 0.30 --out build/成片.mp4
+
+要点：
+  · xfade 输出总长 = 最后 offset + 末段时长，不是相加 → 段长要反推
+  · 每个进 xfade 的分支都要 settb=1/24，否则报 timebase do not match
+  · 字幕在溶解【中点】硬切，不做淡入淡出
+  · duck 包络用键值对插值生成，assert 括号平衡（手写嵌套 if 出错只报 Invalid chars ')'）
+"""
+import argparse, json, os, subprocess
+
+
+def dur(f):
+    o = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                        '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.strip()
+    try: return float(o)
+    except Exception: return None
+
+
+def env(keys):
+    """键值对 → 分段线性插值的 ffmpeg 表达式"""
+    def seg(i):
+        t0, v0 = keys[i]; t1, v1 = keys[i + 1]
+        return f'{v0}' if abs(v1 - v0) < 1e-6 else \
+            f'{v0}+({round(v1-v0,4)})*(t-{t0})/{round(t1-t0,4)}'
+    e = seg(len(keys) - 2)
+    for i in range(len(keys) - 3, -1, -1):
+        e = f'if(lt(t,{keys[i+1][0]}),{seg(i)},{e})'
+    return f'if(lt(t,{keys[0][0]}),{keys[0][1]},{e})'
+
+
+def parse(spec):
+    if ':' in spec and not spec.endswith(('.mp4', '.png', '.jpg', '.m4a', '.mp3')):
+        p, v = spec.rsplit(':', 1)
+        return p, float(v) / 1000
+    return spec, None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--pic', nargs='+', required=True)
+    ap.add_argument('--narr', nargs='+', required=True)
+    ap.add_argument('--amb'); ap.add_argument('--amb-vol', type=float, default=0.62)
+    ap.add_argument('--sfx-vol', type=float, default=0.30, help='旁白期间视频音效的系数')
+    ap.add_argument('--sfx-hi', type=float, default=0.85, help='旁白间隙视频音效的系数')
+    ap.add_argument('--trans', type=float, default=0.4)
+    ap.add_argument('--fps', type=int, default=24)
+    ap.add_argument('--out', default='build/成片.mp4')
+    a = ap.parse_args()
+
+    pics = [parse(p) for p in a.pic]
+    nars = [parse(p) for p in a.narr]
+    LEN = [p[1] if p[1] else (dur(p[0]) or 4.0) for p in pics]
+    T = a.trans
+    offs, cum = [], LEN[0]
+    for i in range(1, len(LEN)):
+        offs.append(round(cum - T, 3)); cum = offs[-1] + LEN[i]
+    TOTAL = round(cum, 2)
+    NW = [(s, round(s + (dur(f) or 0), 3)) for f, s in nars]
+    print(f"  offset {offs}\n  段长   {[round(x,2) for x in LEN]}\n  成片   {TOTAL} s")
+
+    ins, fl = [], []
+    for i, (p, _) in enumerate(pics):
+        if dur(p) is None:
+            ins += ['-loop', '1', '-framerate', str(a.fps), '-t', f'{LEN[i]:.3f}', '-i', p]
+        else:
+            ins += ['-i', p]
+        fl.append(f'[{i}:v]scale=1080:1920:flags=lanczos,setsar=1,fps={a.fps},settb=1/{a.fps}[p{i}]')
+    for i in range(len(offs)):
+        src = f'p{i}' if i == 0 else f'x{i}'
+        dst = f'x{i+1}' if i < len(offs) - 1 else 'vb'
+        fl.append(f'[{src}][p{i+1}]xfade=transition=fade:duration={T}:offset={offs[i]}[{dst}]')
+    fl.append('[vb]format=yuv420p[vout]')
+
+    n_pic = len(pics); n_vid = len([p for p in pics if dur(p[0])])
+    vi = 0
+    for i, (p, _) in enumerate(pics):
+        if dur(p) is None: continue
+        st = offs[i - 1] if i >= 1 else 0.0
+        fl.append(f'[{n_pic+vi}:a]atrim=0:{LEN[i]:.3f},asetpts=PTS-STARTPTS,aresample=44100,'
+                  f'adelay={int(st*1000)}|{int(st*1000)}[sv{vi}]')
+        vi += 1
+    K = [(0.0, a.sfx_hi)]
+    for s, e in NW:
+        K += [(round(max(s-0.25, 0), 3), a.sfx_hi), (round(s, 3), a.sfx_vol),
+              (round(e, 3), a.sfx_vol), (round(min(e+0.25, TOTAL), 3), a.sfx_hi)]
+    K = sorted(set([x for x in K if x[0] <= TOTAL]))
+    if K[0][0] > 0: K = [(0.0, a.sfx_hi)] + K
+    if K[-1][0] < TOTAL: K = K + [(TOTAL, a.sfx_hi)]
+    expr = env(K)
+    assert expr.count('(') == expr.count(')'), 'duck 包络括号不平衡'
+    fl.append(''.join(f'[sv{j}]' for j in range(vi)) +
+              f'amix=inputs={vi}:duration=longest:normalize=0,volume=eval=frame:volume={expr},'
+              f'afade=t=out:st={TOTAL-1.2:.3f}:d=1.2[sfx]')
+    ai = n_pic + vi
+    if a.amb:
+        fl.append(f'[{ai}:a]atrim=0:{TOTAL},asetpts=PTS-STARTPTS,volume={a.amb_vol},'
+                  f'afade=t=in:st=0:d=2.0,afade=t=out:st={TOTAL-3.0:.3f}:d=3.0[amb]')
+        ai += 1
+    base = ai
+    for j, (f, s) in enumerate(nars):
+        ins += ['-i', f]
+        fl.append(f'[{base+j}:a]aresample=44100,adelay={int(s*1000)}|{int(s*1000)}[n{j}]')
+    chain = '[sfx]' + ('[amb]' if a.amb else '') + ''.join(f'[n{j}]' for j in range(len(nars)))
+    n_in = 1 + (1 if a.amb else 0) + len(nars)
+    fl.append(f'{chain}amix=inputs={n_in}:duration=first:normalize=0,'
+              f'loudnorm=I=-16:TP=-2:LRA=11,atrim=0:{TOTAL}[aout]')
+    if a.amb: ins += ['-i', a.amb]
+    for f, s in nars: pass
+
+    os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)
+    if os.path.exists(a.out): os.remove(a.out)
+    r = subprocess.run(['ffmpeg', '-y', '-v', 'error', *ins, '-filter_complex', ';'.join(fl),
+                        '-map', '[vout]', '-map', '[aout]', '-c:v', 'libx264', '-crf', '18',
+                        '-preset', 'medium', '-c:a', 'aac', '-b:a', '192k',
+                        '-pix_fmt', 'yuv420p', '-movflags', '+faststart', a.out],
+                       capture_output=True, text=True)
+    print('  stderr:', r.stderr[:400] or '（无）')
+    if os.path.exists(a.out):
+        print(f"  ✓ {a.out}  {dur(a.out):.2f} s  {os.path.getsize(a.out)/1048576:.1f} MB")
+    json.dump({'offs': offs, 'total': TOTAL, 'narr_windows': NW},
+              open(os.path.join(os.path.dirname(a.out) or '.', 'timeline.json'), 'w'),
+              ensure_ascii=False, indent=1)
+
+
+if __name__ == '__main__':
+    main()

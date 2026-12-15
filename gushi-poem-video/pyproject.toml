@@ -1,0 +1,6 @@
+[project]
+name = "gushi-poem-video"
+version = "0.1.0"
+description = "古诗词 → 1080×1920 竖屏成片流水线"
+requires-python = ">=3.9"
+dependencies = ["Pillow>=10"]
