@@ -26,10 +26,19 @@ def cover(src, title, author, line=None, out='cover.png', plate=0):
     base = darken(src, 0.66, 0.88, 0.8)          # 只压 1/3，保住灯海/主体
     cols = [(title, 190, 108, 116, 200), (author, 398, 62, 68, 256)]
     if line:
-        cols.append((line, 880, 80, 88, 1200))   # 距底 ~257；1368 会把末字压到人物头上且撞平台底部信息栏
+        # 顶 800 → 墨迹底 1263。三条安全线取最严的：
+    #   9:16 底部 UI ≤1536 ／ 3:4 平台裁切 ≤1427 ／ 左下时长角标 ≤1287
+    # 只算裁切线不够——平台还会在裁切区底部叠「00:26」角标，诗句列在最左正好撞上。
+    cols.append((line, 880, 80, 88, 800))
     L = text_layer(cols, plate=plate, shadow_alpha=185, shadow_blur=8)
-    Image.alpha_composite(base.convert('RGBA'), L).convert('RGB').save(out, quality=95)
-    print(f"  ✓ {out}  字层 bbox {L.split()[3].getbbox()}")
+    res = Image.alpha_composite(base.convert('RGBA'), L).convert('RGB')
+    res.save(out, quality=95)
+    b = L.split()[3].getbbox()
+    print(f"  ✓ {out}  字层 bbox {b}  墨迹底 {b[3]}（须 ≤1287 才避开角标）")
+    # 同时导出平台 3:4 版：1080×1427，别让平台自己裁
+    p34 = out.rsplit('.', 1)[0] + '-3x4.png'
+    res.crop((0, 0, W, 1427)).save(p34, quality=95)
+    print(f"  ✓ {p34}  1080×1427 平台尺寸')"[:-2] + "'")
 
 
 def hcenter(src, lines, out='card.png', bright=0.30, sat=0.72, blur=1.4, gap_scale=1.0):
