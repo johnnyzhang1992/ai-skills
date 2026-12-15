@@ -195,14 +195,17 @@ def render(story, tl, a):
         out = f"x{i}" if i < nf - 1 else "base"
         fc.append(f"[{prev}][v{i}]xfade=transition=fade:duration={trans}:offset={tl['offsets'][i-1]:.3f}[{out}]")
         prev = out
-    fc.append(f"[{prev}]tpad=stop_mode=clone:stop_duration=0.4,"
-              f"trim=0:{tl['total']:.3f},setpts=N/{fps}/TB[out]")
+    tail = getattr(a, "tail", 0.0) or 0.0
+    fc.append(f"[{prev}]tpad=stop_mode=clone:stop_duration={0.4 + tail:.3f},"
+              f"trim=0:{tl['total'] + tail:.3f},setpts=N/{fps}/TB,"
+              f"fade=t=out:st={tl['total'] + tail - 0.9:.3f}:d=0.9[out]")
 
     if a.narr_file:                   # 整段一条音轨：直接映射，不用 adelay/amix
         args += ["-i", a.narr_file]
         cmd0 = ["ffmpeg", "-y", "-loglevel", "error"] + args + [
             "-filter_complex", ";".join(fc), "-map", "[out]",
             "-map", f"{nf}:a", "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+            "-af", f"apad=pad_dur={getattr(a, 'tail', 0.0) or 0.0}",
             "-c:v", "libx264", "-crf", "20" if a.draft else "18",
             "-preset", "veryfast" if a.draft else "medium",
             "-pix_fmt", "yuv420p", "-r", str(fps), "-shortest",
@@ -250,6 +253,8 @@ def main():
     ap.add_argument("--narr-file", help="整段音轨（配合 --timings 用，代替 narr/<镜号>.mp3）")
     ap.add_argument("--timings", help="align_shots.py 产出的 narr_shots.json")
     ap.add_argument("--cover", help="内嵌封面 PNG（attached_pic）")
+    ap.add_argument("--tail", type=float, default=1.2,
+                    help="结尾留白秒数：淡出黑场＋音频补尾，避免 -shortest 切掉最后一句")
     ap.add_argument("--draft", action="store_true",
                     help="草稿：跳过 3× 上采样与逐帧推拉，veryfast 编码，快一个数量级")
     ap.add_argument("--info", default="info", help="带信息层的图目录（优先于 --panels）")

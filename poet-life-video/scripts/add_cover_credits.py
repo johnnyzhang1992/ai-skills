@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import glob
 import os
+import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -144,6 +145,14 @@ def main():
     ap.add_argument("--measure", action="store_true")
     ap.add_argument("--out")
     a = ap.parse_args()
+    _given = set()
+    for tok in sys.argv[1:]:
+        if tok.startswith("--"):
+            _given.add(tok.lstrip("-").replace("-", "_"))
+    for fld in ("bio_size", "bio_step", "card_pad", "card_pad_v",
+                "bio_top", "card_fill", "card_radius", "bio_color"):
+        # 只有命令行里真出现过的才算用户显式指定，否则一律走 info_style 的共享值
+        setattr(a, fld + "_set", fld in _given)
 
     if a.measure:
         print(f"主体顶端 y≈{measure(a.image)}")
@@ -173,8 +182,25 @@ def main():
         raise SystemExit("字层全透明——字体没有中文字形，成品会一个字都没有")
     out = Image.alpha_composite(base.convert("RGBA"), under)
     out = Image.alpha_composite(out, over)
-    # 底部简介卡片：纯色、水平居中、文字带内边距，不羽化不晕影
+    # 底部简介卡片：与正文卡片共用 info_style 的常量，保证同一支片子里两种卡片同尺寸同位置
     if a.bio:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from info_style import CARD_W_RATIO, CARD_SIZE, CARD_PAD, CARD_PAD_V, CARD_BOTTOM
+        from info_style import CARD_FILL, CARD_INK, CARD_LINE_GAP, CARD_RADIUS
+        if not a.bio_size_set:
+            a.bio_size = CARD_SIZE
+        if not a.bio_step_set:
+            a.bio_step = CARD_SIZE + CARD_LINE_GAP
+        if not a.card_pad_set:
+            a.card_pad = CARD_PAD
+        if not a.card_pad_v_set:
+            a.card_pad_v = CARD_PAD_V
+        if not a.card_fill_set:
+            a.card_fill = "%02X%02X%02X" % CARD_FILL[:3]
+        if not a.card_radius_set:
+            a.card_radius = CARD_RADIUS
+        if not a.bio_color_set:
+            a.bio_color = "%02X%02X%02X" % CARD_INK
         lines = [x.strip() for x in a.bio.split("|") if x.strip()]
         if a.bio_wrap:                      # 按像素宽自动折行，排成词条式一整段
             f0 = kaiti(a.bio_size)
@@ -208,7 +234,9 @@ def main():
         cardw = int(max(widths)) + 2 * padh
         cardh = body + 2 * padv
         x0 = (W - cardw) // 2                       # 水平居中
-        y0 = a.bio_top
+        # 下缘对齐正文卡片：折完行知道真实高度了，再反推顶端。
+        # 之前在折行前算，行数未知，算出来差一整行。
+        y0 = a.bio_top if a.bio_top_set else int(H * CARD_BOTTOM) - cardh
         card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(card).rounded_rectangle(
             (x0, y0, x0 + cardw, y0 + cardh), radius=a.card_radius,

@@ -25,8 +25,10 @@ from add_cover_credits import kaiti
 CARD_W_RATIO = 0.72      # 卡片宽 = 画面宽 × 0.72，固定
 CARD_SIZE = 34           # 卡片字号，固定（叙述段字多，要比标签小）
 CARD_STEP = 56           # 卡片行距，固定
-CARD_PAD = 38
-CARD_BOTTOM = 0.955      # 卡片下缘位置
+CARD_PAD = 34
+CARD_BOTTOM = 0.80       # 卡片下缘位置：留出底部 20% 给平台信息栏
+# 视频号/抖音/小红书底部有标题＋账号＋进度条，约占画面 18–20%。
+# 卡片下缘压在 0.955 就是贴底且会被 UI 盖住；0.80 换算到 1920 高是 y=1536。
 CARD_FILL = (246, 241, 231, 224)
 CARD_INK = (42, 31, 20)
 CARD_NOTE = (96, 78, 58)  # 考据行略淡
@@ -37,6 +39,15 @@ QUOTE_RIGHT = 140
 QUOTE_TOP = 250
 QUOTE_FLOOR = 1120
 QUOTE_GAP = 24
+
+# 样式常量的唯一来源在 info_style.py —— 封面卡片与正文卡片必须同一套，
+# 否则一支片子里出现两种卡片，看着像两个项目拼的。
+from info_style import (BADGE_BOX_H, BADGE_X, BADGE_Y_RATIO, CARD_MAX_LINES,
+                        CARD_PAD_V, NOPULL, PULL, QUOTE_INK, QUOTE_SHADOW,
+                        QUOTE_SIZE, card_geom, quote_size)
+from info_style import (CARD_BOTTOM, CARD_FILL, CARD_INK, CARD_NOTE, CARD_PAD,
+                        CARD_SIZE, CARD_TURN, CARD_W_RATIO, BADGE_SIZE,
+                        QUOTE_FLOOR, QUOTE_GAP, QUOTE_RIGHT, QUOTE_TOP)
 
 CN = "零一二三四五六七八九"
 MAX_LINES = 4
@@ -79,8 +90,8 @@ def badge(im, info):
     W, H = im.size
     txt = f"{info['year']} · {info['reign']} · {num(info['age'])}岁"
     f = kaiti(BADGE_SIZE)
-    x, box_h = 46, 64
-    y0 = int(H * 0.020)
+    x, box_h = BADGE_X, BADGE_BOX_H
+    y0 = int(H * BADGE_Y_RATIO)
     asc, desc = f.getmetrics()
     bb = f.getbbox(txt)
     th = bb[3] - bb[1]
@@ -171,10 +182,8 @@ def card(im, rows):
     text = rows if isinstance(rows, str) else "".join(t for _, t in rows)
     size = CARD_SIZE
     f = kaiti(size)
-    cardw = int(W * 0.86)
+    cardw = int(W * CARD_W_RATIO)
     inner = cardw - 2 * CARD_PAD
-    NOPULL = "「『（《"          # 这些是开引号/开括号，不能出现在行尾，只能断开
-    PULL = "，。、；：！？」』）》——…"   # 避头点：不能落在行首，宁可挤到上一行末尾
     def wrap(fnt):
         out, c = [], ""
         for ch in text:
@@ -208,19 +217,20 @@ def card(im, rows):
         if sc > best:
             best, lines, f, size = sc, ls, ft, cand
     step = size + 16
+    _pad_v = CARD_PAD_V
     # 按墨迹包围盒算高度，不按行框——
     # draw.text 的 y 是「行框顶」，楷体 em 框上方有 ascent 余量、下方是 descent，
     # 两者不等，直接用 size 算会让视觉上边距明显大于下边距。
     b0 = f.getbbox(lines[0])
     b1 = f.getbbox(lines[-1])
     ink_h = (step * (len(lines) - 1)) + (b1[3] - b0[1])
-    cardh = ink_h + 2 * CARD_PAD
+    cardh = ink_h + 2 * _pad_v
     x = (W - cardw) // 2
     y1 = int(H * CARD_BOTTOM)
     y0 = y1 - cardh
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(lay).rounded_rectangle((x, y0, x + cardw, y1), radius=8,
-                                          fill=CARD_FILL)
+                                          fill=CARD_FILL)   # 与封面卡片同一个底衬色
     im = Image.alpha_composite(im, lay)
     d2 = ImageDraw.Draw(im)
     y_draw = y0 + CARD_PAD - b0[1]          # 让第一行的墨迹顶正好落在内边距线上
