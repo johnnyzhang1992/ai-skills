@@ -49,6 +49,26 @@ dreamina-canvas node edit image --node-id <node> --project-id <pid> --title "帧
 **建节点时别用 `head -c 200 | grep -o` 从提示词里抠标题**——提示词第一行是前缀，
 诗句在 200 字之后，取到空串，标题就成了「帧 1 · · 9:16 · 待生成」。标题自己写死。
 
+## ⚠ `node edit image` 会把生成参数打回默认（2026-12-15，差点整组白出）
+
+只传 `--prompt` + `--ref` 去更新提示词，返回 `ok=true`，**但 `model` / `ratio` /
+`resolution` 被重置成默认值**：`seedream_5.0_lite · 1:1 · 2K`。
+建节点时明明是 `seedream_5.5 · 9:16 · 1.5K`，一次 edit 就没了，而且不报错。
+按 1:1 出四张，整组构图全废。
+
+**规矩：edit 必须把 `--model --ratio --resolution --count` 一起重传，改完必须 `node show` 回读核对。**
+
+```bash
+dreamina-canvas node edit image --node-id <node> --project-id <pid> \
+  --mode i2i --model seedream_5.5 --ratio 9:16 --resolution 1.5K --count 1 \
+  --ref res:<锚点> --prompt "$(cat f3-prompt.txt)" --format json --non-interactive
+
+# 回读（字段是 references，不是 refs）
+dreamina-canvas node show --node-id <node> --project-id <pid> --format json | python3 -c "
+import sys,json; g=json.load(sys.stdin)['data']['nodes'][0]['node']['generation']
+print(g['model'], g['ratio'], g['resolution'], [x['id'][:8] for x in g.get('references',[])])"
+```
+
 ## 单张生成
 
 ```bash
