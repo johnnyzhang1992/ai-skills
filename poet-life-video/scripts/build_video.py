@@ -83,6 +83,29 @@ def items(story):
     return out
 
 
+def visible_from_timings(tj, its):
+    """整段生成模式：时长直接取对齐表，不再逐句估。
+
+    对齐表由 align_shots.py 在**加完 atempo 的音轨**上产出，
+    所以这里读到的就是成片口径，不要再乘倍速。
+    """
+    seg = {x["shot"]: x for x in tj["shots"]}
+    # 段长 = 到下一个切换点的距离，不是语音段自身长度——
+    # 后者会把镜间气口丢掉，视频就比音频短一截，-shortest 再把结尾切掉。
+    starts = [x["start"] for x in tj["shots"]] + [tj["duration"]]
+    out = []
+    for i, it in enumerate(its):
+        k = it["id"]
+        if k in seg:
+            j = next(n for n, x in enumerate(tj["shots"]) if x["shot"] == k)
+            out.append(round(starts[j + 1] - starts[j], 3))
+        elif it.get("hold"):
+            out.append(float(it["hold"]))
+        else:
+            out.append(5.0)
+    return out
+
+
 def visible_from(story, lead=0.30, tail=0.55, blank=5.0):
     """每镜完整可见时长。
 
@@ -104,8 +127,11 @@ def visible_from(story, lead=0.30, tail=0.55, blank=5.0):
     return out
 
 
-def plan(story, trans=0.4):
-    v = visible_from(story)
+def plan(story, trans=0.4, timings=None):
+    if timings:
+        v = visible_from_timings(timings, items(story))
+    else:
+        v = visible_from(story)
     t = compute_timeline(v, trans)
     t["visible"] = v
     return t
@@ -172,6 +198,21 @@ def render(story, tl, a):
     fc.append(f"[{prev}]tpad=stop_mode=clone:stop_duration=0.4,"
               f"trim=0:{tl['total']:.3f},setpts=N/{fps}/TB[out]")
 
+    if a.narr_file:                   # 整段一条音轨：直接映射，不用 adelay/amix
+        args += ["-i", a.narr_file]
+        cmd0 = ["ffmpeg", "-y", "-loglevel", "error"] + args + [
+            "-filter_complex", ";".join(fc), "-map", "[out]",
+            "-map", f"{nf}:a", "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+            "-c:v", "libx264", "-crf", "20" if a.draft else "18",
+            "-preset", "veryfast" if a.draft else "medium",
+            "-pix_fmt", "yuv420p", "-r", str(fps), "-shortest",
+            "-movflags", "+faststart", a.out]
+        print(f"渲染 {a.out}（{nf} 屏 · {tl['total']} s · 整段音轨 {a.narr_file}）")
+        r = subprocess.run(cmd0, capture_output=True, text=True)
+        if r.returncode:
+            sys.exit("ffmpeg 失败：\n" + r.stderr[-1500:])
+        return a.out
+
     narr = [os.path.join(a.narr, f"{it['id']}.mp3") for it in its]
     have = [i for i, x in enumerate(narr) if os.path.exists(x)]
     if have:
@@ -206,6 +247,9 @@ def main():
     ap.add_argument("--out", default="out.mp4")
     ap.add_argument("--trans", type=float, default=None, help="溶解秒数，默认取 storyboard 里的值")
     ap.add_argument("--plan-only", action="store_true", help="只打印时间轴，不渲染")
+    ap.add_argument("--narr-file", help="整段音轨（配合 --timings 用，代替 narr/<镜号>.mp3）")
+    ap.add_argument("--timings", help="align_shots.py 产出的 narr_shots.json")
+    ap.add_argument("--cover", help="内嵌封面 PNG（attached_pic）")
     ap.add_argument("--draft", action="store_true",
                     help="草稿：跳过 3× 上采样与逐帧推拉，veryfast 编码，快一个数量级")
     ap.add_argument("--info", default="info", help="带信息层的图目录（优先于 --panels）")
@@ -214,9 +258,10 @@ def main():
     with open(a.storyboard, encoding="utf-8") as f:
         story = yaml.safe_load(f)
     story["_narr_dir"] = a.narr
+    timings = json.load(open(a.timings, encoding="utf-8")) if a.timings else None
     trans = a.trans if a.trans is not None else float(story.get("video", {}).get("transition", 0.4))
 
-    t = plan(story, trans)
+    t = plan(story, trans, timings)
     its = items(story)
     print(f"屏数 {len(t['segs'])}（含标题屏与收束屏）｜溶解 {trans} s｜总长 {t['total']} s")
     print(f"{'镜':<10}{'可见':>8}{'段长':>8}{'offset':>9}{'可见起':>9}{'来源':>8}")
