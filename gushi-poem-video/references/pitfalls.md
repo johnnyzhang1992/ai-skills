@@ -42,9 +42,32 @@
 | 固定像素框跨分辨率比锐度 | 720 和 1080 上同一框框住的是不同画面区域，得出的百分比是假的。按**相对坐标**裁同一块内容再归一化 |
 | 用画面亮度判叠字 | 亮雪、城墙、窗光都 >225，会把探针读数全污染。**渲一版无字幕的做差**，或直接算区间是否首尾相接 |
 
+## 节点删除是两步审批，一条命令删不掉
+
+`node delete` 直接调会报 `This operation does not have the required approval`。要走：
+
+```bash
+UID=$(uuidgen | tr 'A-Z' 'a-z')          # 必填，且 confirm / delete / status 三步必须同一个
+dreamina-canvas node delete confirm --project-id $PID --node-id a,b,c --update-id $UID \
+  --format json --non-interactive --yes  # → 返回 deleteConfirmationToken，本身不删
+dreamina-canvas node delete --project-id $PID --node-id a,b,c --update-id $UID \
+  --delete-token <上一步的 token> --format json --non-interactive --yes   # 真删
+```
+
+`--update-id` 在 confirm 上是**必填**（不是省略自动生成）；token 有 `expiresAtMs`，隔久了要重新 confirm。
+凭证 payload 里会列出这批要删的 node id，**执行前对一眼**，防批量误删。
+
 ## 环境
 
-`~/.agents/skills/` 是**软链到 `~/.workbuddy/skills/` 的部署副本**。
-改在那儿、源仓 `~/ai-skills` 没动，提交时才发现。**改源仓 → rsync 到部署 → 提交推送**，三处一致。
+`~/.agents/skills/<名>` 软链到 `~/.workbuddy/skills/<名>`，
+**但 `~/.workbuddy/skills/<名>` 有可能是一份独立拷贝，不是链到 `~/ai-skills`**
+（2026-12-16 实测 `gushi-poem-video` 就是这样，inode 不同）。
+那样改源仓完全不生效，且两边会悄悄分叉。**部署一律用软链**：
+
+```bash
+rm -rf ~/.workbuddy/skills/<名> && ln -s ~/ai-skills/<名> ~/.workbuddy/skills/<名>
+```
+
+验证：`stat -f "%N inode=%i" ~/ai-skills/<名>/scripts/*.py ~/.workbuddy/skills/<名>/scripts/*.py` 应同 inode。
 
 `/tmp/` 下的素材重启即丢，实验产物要落到项目目录。
