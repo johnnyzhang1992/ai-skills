@@ -4,6 +4,7 @@
   python3 canvas.py new     --name 画布名
   python3 canvas.py upload  --file 图.png --project <pid>
   python3 canvas.py image   --project <pid> --title 帧1 --prompt-file f1.txt --ref res:xxx --ref node:yyy
+  python3 canvas.py image   --project <pid> --title 基线帧 --prompt-file b.txt --mode t2i   # 裸奔不挂参考图
   python3 canvas.py video   --project <pid> --title 视频1 --prompt-file v1.txt --ref node:img1 --duration 7
   python3 canvas.py read    --project <pid> --nodes n1,n2,n3
   python3 canvas.py dl      --project <pid> --node <nid> --out imgs/f1.jpg
@@ -41,6 +42,7 @@ def main():
     ap.add_argument('--nodes'); ap.add_argument('--node'); ap.add_argument('--out')
     ap.add_argument('--duration', default='6'); ap.add_argument('--resolution', default='1.5K')
     ap.add_argument('--model', default='seedream_5.5'); ap.add_argument('--vmodel', default='seedance_2.0_mini')
+    ap.add_argument('--mode', default='i2i', help='i2i（挂参考图）或 t2i（裸奔，不传 --ref）')
     a = ap.parse_args()
 
     if a.cmd == 'new':
@@ -54,7 +56,7 @@ def main():
         pr = open(a.prompt_file, encoding='utf-8').read()
         if a.cmd == 'image':
             args = ['node', 'create', 'image', '--project-id', a.project, '--title', a.title,
-                    '--mode', 'i2i', '--model', a.model, '--ratio', '9:16',
+                    '--mode', a.mode, '--model', a.model, '--ratio', '9:16',
                     '--resolution', a.resolution, '--count', '1', '--prompt', pr]
         else:
             args = ['node', 'create', 'video', '--project-id', a.project, '--title', a.title,
