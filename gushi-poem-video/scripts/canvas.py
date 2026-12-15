@@ -61,7 +61,7 @@ def main():
                     '--mode', 'first_last_frame', '--model', a.vmodel, '--ratio', '9:16',
                     '--resolution', '720p', '--duration', a.duration, '--count', '1', '--prompt', pr]
         for r in a.ref: args += ['--ref', r]
-        d = run(args + ['--dry-run' if False else '--format'])   # 不带 --run
+        d = run(args)          # run() 已追加 --format json --non-interactive；不带 --run，生成由用户点
         nid = (d.get('data', {}).get('node') or {}).get('nodeId')
         print(f"  {'image' if a.cmd=='image' else 'video'} 节点: {nid}  ok={d.get('ok')}  （未生成，等用户点）")
     elif a.cmd == 'read':
