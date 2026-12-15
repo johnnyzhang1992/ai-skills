@@ -11,7 +11,7 @@
 | [poet-lifeline](poet-lifeline/) | 把一位诗人的一生做成超长动态 SVG + 竖屏视频，每屏带作品系年 | 改造自 [z-life-trajectory](https://github.com/tjxj/z-skills) |
 | [poet-life-illustrations](poet-life-illustrations/) | 把一位或一组诗人做成分页的四格科普长图（1080×1440），Q 版水彩插画，中文全部由脚本排版 | 自研 |
 | [gushi-poem-illustration](gushi-poem-illustration/) | 给一首诗词配成套插画：按诗意选画风、写分镜脚本待确认、人物跨帧不变 | 自研 |
-| [poet-life-video](poet-life-video/) | **（骨架）** 把一位诗人做成 1080×1920 竖屏解说视频，内容层复用四格长图的 `pages.yaml`；出图／字幕／配音三块未定稿 | 自研 |
+| [poet-life-video](poet-life-video/) | 把一位诗人做成 1080×1920 竖屏解说视频：一张图装 1–2 格、信息层三段式（角标／右上竖排名句／底部叙述卡片）、整段念白按语音切点对齐 | 自研 |
 
 前三个做的东西不一样；`poet-life-video` 是骨架，内容层复用 `poet-life-illustrations`，只解决“长图换成视频该砍掉什么”。`poet-lifeline` 是一张长图往下滑，全矢量、字随图缩放、能内联进公众号；`poet-life-illustrations` 是一页一页的四格漫画，插画由模型画、文字由 PIL 排，成品是位图；`gushi-poem-illustration` 是一首诗配四到八帧成套插画，四套画风按诗意选，一组图连成一条路。
 
@@ -27,7 +27,7 @@ pip install PyYAML Pillow
 
 `github.com` 直连慢的话，用 SSH（`git@github.com:johnnyzhang1992/ai-skills.git`）或者下 zip 包。
 
-装完直接对 Agent 说「做一张李白足迹长图」「给李白做一张四格科普长图」，或「给这首诗配图」「这首诗该用什么画风」。各技能的具体用法、依赖与限制见各自目录下的 README。
+装完直接对 Agent 说「做一张李白足迹长图」「给李白做一张四格科普长图」「把李白做成一条介绍视频」，或「给这首诗配图」「这首诗该用什么画风」。各技能的具体用法、依赖与限制见各自目录下的 README。
 
 ## 来源与致谢
 
