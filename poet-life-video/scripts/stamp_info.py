@@ -54,6 +54,22 @@ MAX_LINES = 4
 MAX_CHARS = 18
 
 
+def fit_cover(src, W, H):
+    """等比缩放后居中裁切到 W×H（cover）。
+
+    绝不能用 resize((W,H)) —— 那是硬拉伸。出图比例与成片比例不一致时，
+    人会变成细长条。1:1 拉到 9:16 是纵向 1.78 倍，一眼就穿帮。
+    """
+    im = Image.open(src).convert("RGB")
+    w, h = im.size
+    if (w, h) == (W, H):
+        return im
+    scale = max(W / w, H / h)
+    nw, nh = round(w * scale), round(h * scale)
+    im = im.resize((nw, nh), Image.LANCZOS)
+    return im.crop(((nw - W) // 2, (nh - H) // 2, (nw - W) // 2 + W, (nh - H) // 2 + H))
+
+
 def num(n):
     n = int(n)
     if n < 10:
@@ -273,7 +289,7 @@ def main():
         # 信息层画在视频坐标系（1080×1920）上，独立成透明层。
         # 绝不能烤进原图——那样 zoompan 会连字一起缩放位移：
         # out 镜 z=1.10 时卡片下缘从 0.800 被推到 0.773，看着就是“偏上”。
-        base = Image.open(src).convert("RGB").resize((1080, 1920), Image.LANCZOS)
+        base = fit_cover(src, 1080, 1920)
         lay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
         lay = badge(lay, base, s["info"])
         lay = vquote(lay, base, s["info"].get("quotes") or [], s["info"].get("qsrc") or "")

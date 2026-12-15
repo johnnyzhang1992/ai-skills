@@ -7,6 +7,7 @@ d = yaml.safe_load(open(sb, encoding="utf-8"))
 FIX = {"p1-2": "二十五岁那年，他仗剑去国，从此再没回过蜀中。"}
 # TTS 输入：同音字强制读音；破折号改句号（TTS 对 —— 的处理不确定，会变成停顿或直接跳过）
 SUB = {
+    "《将进酒》": "《枪进酒》",     # 将 = 请、愿，读 qiāng；沿用汉乐府旧题
     "赐金放还": "赐金放环",
     "放还那年": "放环那年",
     "颍阳": "影阳",
@@ -40,7 +41,12 @@ print("=" * 74)
 print()
 print(full)
 print()
+RISK = {"将": "qiāng", "还": "huán", "重": "chóng", "乐": "yuè",
+        "传": "zhuàn", "系": "xì", "朝": "zhāo/cháo", "骑": "jì"}
+left = sorted({c for c in RISK if c in "".join(t for _, t in mapping)})
 print(f"字符 {len(full)}｜标点段 {len(segs)}｜镜数 {len(set(k for k,_ in mapping))}")
+print(f"残留待判读的多音字：{(' '.join(left) or '无')}"
+      "  ← 已替换掉的不在此列，出现说明漏了")
 print(f"预估朗读 {len(full)*0.274:.0f} 秒（散文解说，雄厚配音 + atempo 0.85）")
 print()
 print("=" * 74)
