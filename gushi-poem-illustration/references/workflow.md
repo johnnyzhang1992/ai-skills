@@ -92,6 +92,21 @@ dreamina-canvas node create image \
 - 一句一图，`--count 1`，每张单独建节点，方便画布上对比和局部重做。
 - 返回的 `data.submission.submitId` 要留好，等待时用它。
 
+## ⚠ 下载前必须按 `createdAt` 排序取最新
+
+节点 `resources` 数组**不按时间排**，而且**每次重出都留着历史**
+（实测帧一存 4 张、帧三存 7 张）。直接取 `resources[0]` 会拿到旧图——
+2026-12-15 就这么下过改动前的版本，白测一轮亮度。
+
+```python
+res = sorted(node['resources'], key=lambda r: -(r.get('createdAt') or 0))
+rid = res[0]['resourceId']
+```
+
+同理 `generation` 里的引用字段叫 **`references`**（不是 `refs`），
+`resource download` 的 **resource-id 是位置参数**、输出用 `-o`，
+写成 `--resource-id` 会静默失败、一个字节都不落盘。
+
 ## 等待与下载
 
 ```bash
