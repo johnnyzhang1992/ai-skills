@@ -24,6 +24,31 @@ dreamina-canvas resource upload \
 
 返回里取 `data.resourceId`。同一次创作复用这个 ID，不必每张重传。
 
+## 建画布与改标题的两个坑（2026-12-15）
+
+**`canvas create` 的名字是位置参数，不是 `--name`。** 写成 `--name "x"` 会报
+`The request parameters are invalid / unrecognized option`——而且**画布已经建好了**，
+重试就多出两个空画布，且 CLI 没有 `canvas delete`，只能留着。
+
+```bash
+dreamina-canvas canvas create "逢雪宿芙蓉山主人·配图" --use --format json --non-interactive
+```
+
+返回嵌在 `data.project` 里，不是 `data` 顶层：取 `data.project.projectId`。
+
+**纯改标题不要带 `--mode`。** `node edit image --mode i2i --title ...` 会报
+`mode i2i has no references after merging prompt placeholders and ref; at least one
+reference is required`——因为 `--mode` 一出现就当成要重写生成配置，于是要求 `--ref`。
+帮助里写了「**纯元信息更新或清空生成配置无需传入**」。改标题、改标签一律省略 `--mode`：
+
+```bash
+dreamina-canvas node edit image --node-id <node> --project-id <pid> --title "帧 3 · 柴门闻犬吠 · 9:16 · 待生成" \
+  --format json --non-interactive
+```
+
+**建节点时别用 `head -c 200 | grep -o` 从提示词里抠标题**——提示词第一行是前缀，
+诗句在 200 字之后，取到空串，标题就成了「帧 1 · · 9:16 · 待生成」。标题自己写死。
+
 ## 单张生成
 
 ```bash
