@@ -26,7 +26,7 @@ def cover(src, title, author, line=None, out='cover.png', plate=0):
     base = darken(src, 0.66, 0.88, 0.8)          # 只压 1/3，保住灯海/主体
     cols = [(title, 190, 108, 116, 200), (author, 398, 62, 68, 256)]
     if line:
-        cols.append((line, 880, 80, 88, 1368))
+        cols.append((line, 880, 80, 88, 1200))   # 距底 ~257；1368 会把末字压到人物头上且撞平台底部信息栏
     L = text_layer(cols, plate=plate, shadow_alpha=185, shadow_blur=8)
     Image.alpha_composite(base.convert('RGBA'), L).convert('RGB').save(out, quality=95)
     print(f"  ✓ {out}  字层 bbox {L.split()[3].getbbox()}")
