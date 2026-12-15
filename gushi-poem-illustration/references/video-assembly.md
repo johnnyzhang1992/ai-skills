@@ -961,6 +961,23 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 out.mp3   # 再核时
 4. 重做整条音轨（起止时间轴不变），重新 `amix` 环境声，用同一份无声视频重新封装。
 5. **验一下真的换进去了**：取该句时段做频谱图与旧版对比，差异均值 >3 才算换了（同一段同一音频应该接近 0）。
 
+## ⚠ 画布「时间线」节点不能导出视频（2026-12-15 实测）
+
+技能原文写着「时间轴拼接也用即梦自己的：`node create timeline`，不必绕第三方剪辑」——
+**这句现在不成立，别照做。**
+
+实测：`node create timeline` 能建、节点状态会到 `success`，但：
+
+- 产物 `type=image`，下载下来是**一张 PNG**（1080×1920、单帧），不是视频；
+- 而且抓的是**最后一格**画面；
+- `node quote` 直接报 **`This node type does not support generation`**；
+- `node promote video-sample` 是给「样片转正片」用的，不接时间线节点。
+
+所以时间线只能当**编排草图**用（在 UI 里看顺序、看时长），**成片仍要本地渲**。
+可行的两条：
+1. 本地 ffmpeg 自己拼（`assemble.py` 那套，xfade / ducking / loudnorm 都能做）；
+2. 把素材导进剪映，在剪映里导出。
+
 ## 另一条路：真生成视频（i2v）
 
 ### 四条硬规矩，都是 2026-12-15《长相思》上被指出来才发现的
