@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 build/
+narr_shots.json
+narr_full.txt
+narr_map.json
+*.map.json
