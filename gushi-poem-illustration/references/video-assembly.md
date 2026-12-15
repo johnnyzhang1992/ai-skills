@@ -968,12 +968,20 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 out.mp3   # 再核时
 **① 同一片里视频模型与参数必须统一。**
 四段里有一段用 `seedance_2.0_mini`、其余用 `2.5`，运动幅度与质感会断裂。
 尤其「几乎不动、只让灯呼吸」那种段落，用弱模型最容易把帐篷重绘成另一个排列。
-**建完必须逐节点回读 `model / ratio / resolution / duration` 核对全组一致**——
+**建完必须逐节点回读 `model / ratio / resolution / durationSeconds` 核对全组一致**（时长字段叫 `durationSeconds`，读 `duration` 会拿到 None 误判成没写进去）——
 `node edit` 会静默重置参数，这条已经记过。
 
-**② 分辨率与「不要抹软线条」是硬冲突。**
-`720p` 会把工笔细线直接糊掉，绘本质感在视频段必然丢失。
-**图出 2K、视频出 1080p**，否则你在提示词里写「保持能数得清的墨线」是自欺。
+**② 视频模型与分辨率默认 `seedance_2.0_mini` / `720p`**（用户 2026-12-15 定的默认值）。
+这是**成本优先**的选择——2.5 加 1080p 贵得多。
+
+**要清楚它的代价**：720p 会把工笔细线糊掉，绘本质感在视频段会打折。
+所以提示词里那句「保持能数得清的墨线、不要把线条抹软」在 720p 下**只能算尽力**，
+不是保证。若某一片对画风要求高、或画面里有细线密集的物件（帐骨系绳、芦苇茎、
+碎冰边缘），再单独升到 1080p 并说明理由。
+
+**同一部片内仍必须统一**：不要一段 2.0_mini、另一段 2.5——
+运动幅度与质感会断裂，尤其「几乎不动、只让灯呼吸」那种段落，
+换弱模型最容易把重复结构（帐篷阵列）重绘成另一个排列。
 
 **③ i2v 提示词要写时间切片，不要写一段总述。**
 「运动：若干条 ＋ 镜头：若干条」的散文体，模型只能平均分配，节奏是平的。
@@ -1024,7 +1032,7 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 out.mp3   # 再核时
 - **`first_last_frame` 最适合我们**：拿已出的单帧当首帧，只让该动的动，别让它重新构图。
 
 ### 命令
-`node create video --mode first_last_frame --model seedance_2.5 --ratio 9:16 --resolution 1080p --duration 6 --ref node:<静态图节点>`；
+`node create video --mode first_last_frame --model seedance_2.0_mini --ratio 9:16 --resolution 720p --duration 6 --ref node:<静态图节点>`；
 时间轴用即梦自己的 `node create timeline --clip <id>,duration=3000`，不必绕第三方剪辑。
 列模型：`dreamina-canvas model ls --type video`。
 
