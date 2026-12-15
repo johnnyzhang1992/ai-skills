@@ -1,0 +1,105 @@
+{
+ "duration": 88.585,
+ "rate": 0.2933,
+ "deviation": 7.89,
+ "shots": [
+  {
+   "shot": "title",
+   "start": 0.0,
+   "end": 2.405,
+   "chars": 10,
+   "merged": 2
+  },
+  {
+   "shot": "p1-1",
+   "start": 2.6,
+   "end": 9.183,
+   "chars": 24,
+   "merged": 3
+  },
+  {
+   "shot": "p1-2",
+   "start": 9.451,
+   "end": 14.495,
+   "chars": 21,
+   "merged": 2
+  },
+  {
+   "shot": "p2a",
+   "start": 14.721,
+   "end": 20.195,
+   "chars": 21,
+   "merged": 2
+  },
+  {
+   "shot": "p2",
+   "start": 20.393,
+   "end": 27.405,
+   "chars": 23,
+   "merged": 2
+  },
+  {
+   "shot": "p3",
+   "start": 29.234,
+   "end": 37.294,
+   "chars": 27,
+   "merged": 2
+  },
+  {
+   "shot": "p4",
+   "start": 37.758,
+   "end": 44.72,
+   "chars": 24,
+   "merged": 2
+  },
+  {
+   "shot": "p5",
+   "start": 45.255,
+   "end": 50.092,
+   "chars": 21,
+   "merged": 1
+  },
+  {
+   "shot": "p2b",
+   "start": 50.629,
+   "end": 55.314,
+   "chars": 21,
+   "merged": 1
+  },
+  {
+   "shot": "p6-1",
+   "start": 55.769,
+   "end": 60.688,
+   "chars": 19,
+   "merged": 1
+  },
+  {
+   "shot": "p6-2",
+   "start": 61.083,
+   "end": 67.303,
+   "chars": 23,
+   "merged": 2
+  },
+  {
+   "shot": "p7-1",
+   "start": 67.806,
+   "end": 75.047,
+   "chars": 25,
+   "merged": 3
+  },
+  {
+   "shot": "p7-2",
+   "start": 75.426,
+   "end": 83.781,
+   "chars": 28,
+   "merged": 2
+  },
+  {
+   "shot": "p8",
+   "start": 84.323,
+   "end": 88.31,
+   "chars": 15,
+   "merged": 1
+  }
+ ]
+}

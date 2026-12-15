@@ -77,7 +77,7 @@ description: "诗人生平·竖屏解说视频（骨架版，画幅待定）。�
 | 3 | 裁分镜 → `storyboard.yaml` | ✓ `scripts/plan_video.py` |
 | 3b | 复查密度与写稿预算 | ✓ `plan_video --check` |
 | 4 | 出竖版多格插画 | ◐ 画幅已定 9:16；竖版拼版未验证 |
-| 5 | 信息层排版 | ✗ 未实现 |
+| 5 | 信息层排版 | ✓ `scripts/stamp_info.py`，规范见 `references/subtitle.md` |
 | 6 | 写稿 → TTS | ◐ 音色/倍速/引诗规则已定，见 `references/narration.md` |
 | 7 | 合成 | ◐ 时间轴数学已验证，渲染是桩 |
 
@@ -123,12 +123,18 @@ SK=~/.workbuddy/skills/poet-life-video; cd "$SK"
 | 文件 | 状态 |
 |---|---|
 | `scripts/plan_video.py` | ✓ 分镜 + 密度门禁 + 写稿预算 + 自动识别输入 |
-| `scripts/build_video.py` | ◐ 时间轴数学可用（两条成片反推验证），渲染是桩 |
+| `scripts/nianhao.py` | ✓ 年号↔公元（138 条，隋/唐含武周/两宋）、虚岁、年内改元告警 |
+| `scripts/wan_gen.py` | ✓ wan2.7-image 出图：参考图 base64/URL、组图（n≤12）、color_palette、bbox；带 alpha/尺寸/张数校验 |
+| `scripts/stamp_info.py` | ✓ 按 subtitle.md 规范渲染信息层（角标/竖排/卡片） |
+| `scripts/make_narr.py` | ✓ storyboard → 整段 TTS 输入 + 段↔镜映射表 |
+| `scripts/align_shots.py` | ✓ silencedetect 段 → 镜 的 DP 对齐（按镜不按标点） |
+| `scripts/add_cover_credits.py` | ✓ 封面题字：多列竖排 + 纯色居中卡片 + 自动折行 |
+| `scripts/build_video.py` | ✓ 时间轴数学（两条成片反推验证）+ 渲染，`--draft` 28 s / 正式 10 min |
 | `references/storyboard.md` | ✓ 格数选择、密度预算、信息层四类、写稿反推 |
 | `references/open-questions.md` | ✓ 已定三条 + 待定六条（A 画幅最上游） |
 | `references/image-style.md` | ◐ 画幅、四档格子几何、出图三条、未验证项 |
 | `references/narration.md` | ◐ 已定参数、写稿反推、三条引诗规则、多音字与电平 |
-| `references/subtitle.md` | ✓ **信息层样式规范**：三块分区、卡片固定尺寸、竖排拆两列、豆腐块字符表、文案与念白分工 |
+| `references/subtitle.md` | ✓ **信息层样式规范**（六节：角标/竖排/卡片/竖排与卡片互接/符号字体/文案分工） |
 | `references/video-spec.md` | ◐ wan 跑通记录、渲染提速、封面卡片参数；时间轴数学已验证 |
 | `examples/li-bai/storyboard.yaml` | ✓ 10 镜 / 18 格 / 179 字 / 80 秒，`--check` 通过 |
 

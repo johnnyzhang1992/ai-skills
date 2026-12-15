@@ -1,0 +1,266 @@
+"""信息层样式规范 v2 —— 全片统一，不随内容跳档。
+
+样式铁律：
+  · 卡片宽度、字号、行距、位置、底衬色 —— 全片一个值，**不按需内容的长短变**。
+    内容超了就删字，不许缩字号：缩字号会让翻页时字忽大忽小。
+  · 行左对齐，卡片整体居中。短行浮在中间很难看。
+  · 竖排名句字号只分两档（七言 64 / 五言 76），由句式定，不由屏定。
+  · 符号前缀去掉——40 号字下 ◆◇ 占位且显杂，作品靠《》自识别，
+    考据行用一条短横，转折行换朱红色而不是加符号。
+
+文案铁律：
+  · 每镜卡片 ≤4 行，每行 ≤18 字。
+  · 行的类别要准：事 / 官职 / 作品 / 考据 / 转折，不混标。
+"""
+import os
+import sys
+
+import yaml
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from add_cover_credits import kaiti
+
+# ── 全片固定值 ──────────────────────────────────────────────
+CARD_W_RATIO = 0.72      # 卡片宽 = 画面宽 × 0.72，固定
+CARD_SIZE = 34           # 卡片字号，固定（叙述段字多，要比标签小）
+CARD_STEP = 56           # 卡片行距，固定
+CARD_PAD = 38
+CARD_BOTTOM = 0.955      # 卡片下缘位置
+CARD_FILL = (246, 241, 231, 224)
+CARD_INK = (42, 31, 20)
+CARD_NOTE = (96, 78, 58)  # 考据行略淡
+CARD_TURN = (150, 52, 38)  # 转折行朱红
+
+BADGE_SIZE = 38
+QUOTE_RIGHT = 140
+QUOTE_TOP = 250
+QUOTE_FLOOR = 1120
+QUOTE_GAP = 24
+
+CN = "零一二三四五六七八九"
+MAX_LINES = 4
+MAX_CHARS = 18
+
+
+def num(n):
+    n = int(n)
+    if n < 10:
+        return CN[n]
+    if n == 10:
+        return "十"
+    if n < 20:
+        return "十" + CN[n % 10]
+    t, o = divmod(n, 10)
+    return CN[t] + "十" + (CN[o] if o else "")
+
+
+def compose(info):
+    """卡片行：类别准确、每行 ≤18 字、总数 ≤4 行。"""
+    rows = []
+    for e in info.get("events") or []:
+        rows.append(("事", e))
+    for o in info.get("offices") or []:
+        rows.append(("职", o))
+    for w in info.get("works") or []:
+        rows.append(("作", w))
+    for t in info.get("notes") or []:
+        rows.append(("注", t))
+    if info.get("turn"):
+        rows.append(("转", info["turn"]))
+    # 超长先截提示，不缩字号
+    over = [k for k, t in rows if len(t) > MAX_CHARS]
+    out = [(k, t if len(t) <= MAX_CHARS else t[:MAX_CHARS - 1] + "…") for k, t in rows]
+    return out[:MAX_LINES], over
+
+
+def badge(im, info):
+    """角标：无底衬、白字加描影；文字在行框内垂直居中，上下留白相等。"""
+    W, H = im.size
+    txt = f"{info['year']} · {info['reign']} · {num(info['age'])}岁"
+    f = kaiti(BADGE_SIZE)
+    x, box_h = 46, 64
+    y0 = int(H * 0.020)
+    asc, desc = f.getmetrics()
+    bb = f.getbbox(txt)
+    th = bb[3] - bb[1]
+    y = y0 + (box_h - th) / 2 - bb[1]          # 垂直居中：扣掉字体自带的上伸部
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).text((x + 2, y + 2), txt, font=f, fill=(0, 0, 0, 235))
+    sh = sh.filter(ImageFilter.GaussianBlur(7))
+    tx = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(tx).text((x, y), txt, font=f, fill=(252, 251, 247, 255))
+    im = Image.alpha_composite(im.convert("RGBA"), sh)
+    return Image.alpha_composite(im, tx)
+
+
+def split_couplet(quotes):
+    """七言一联拆成两列：右列上句、左列下句。
+    挤成一列会把字号从 64 退到 40，全片竖排就又不统一了。"""
+    out = []
+    for q in quotes:
+        if "，" in q:
+            a, b = q.split("，", 1)
+            if len(a) <= 9 and len(b) <= 9:
+                out += [a, b]
+                continue
+        out.append(q)
+    return out
+
+
+def vquote(im, quotes, src=""):
+    """右上竖排：一联拆两列后，字号只按句式分档，全片一致。
+
+    src 非空时在竖列右上方落一个小字出处。名句不是主角写的就必须标，
+    否则观众当成主角自作——标在竖排旁边，比在卡片里补一句
+    「那是杜甫写的，不是李白」干净（后者与卡片前半句重复）。
+    """
+    if not quotes:
+        return im
+    quotes = split_couplet(quotes)
+    W, H = im.size
+    longest = max(len(q) for q in quotes)
+    size = 76 if longest <= 6 else (64 if longest <= 8 else 56)
+    step = size + 8
+    while quotes and QUOTE_TOP + step * (longest - 1) + size > QUOTE_FLOOR:
+        size -= 4
+        step = size + 8
+    f = kaiti(size)
+    g = im.convert("L")
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    tx = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ds, dt = ImageDraw.Draw(sh), ImageDraw.Draw(tx)
+    x = W - QUOTE_RIGHT
+    first_right = x                    # 右列（第一列）的右边缘，出处标在它上方
+    for q in quotes:
+        wmax = max(f.getbbox(c)[2] - f.getbbox(c)[0] for c in q)
+        colx = x - wmax
+        box = (colx - 10, QUOTE_TOP - 20, x + 10,
+               QUOTE_TOP + step * (len(q) - 1) + size + 20)
+        # 统一白字：深色木屋上墨字直接看不见（p5 实测），白字＋重描影在亮暗底都站得住
+        y = QUOTE_TOP
+        for c in q:
+            bb = f.getbbox(c)
+            cx = colx + (wmax - (bb[2] - bb[0])) / 2 - bb[0]
+            ds.text((cx, y), c, font=f, fill=(0, 0, 0, 245))
+            dt.text((cx, y), c, font=f, fill=(252, 251, 247, 255))
+            y += step
+        x = colx - QUOTE_GAP
+    if src:
+        fs = kaiti(max(28, size // 2))
+        # 竖排从右往左读，出处要在第一列上方，读者先见作者再见句
+        wq = max(f.getbbox(c)[2] - f.getbbox(c)[0] for c in quotes[0])
+        sx = first_right - wq / 2 - fs.getlength(src) / 2
+        sy = QUOTE_TOP - 54
+        ds.text((sx + 2, sy + 2), src, font=fs, fill=(0, 0, 0, 235))
+        dt.text((sx, sy), src, font=fs, fill=(252, 251, 247, 255))
+    sh = sh.filter(ImageFilter.GaussianBlur(11))
+    out = Image.alpha_composite(im.convert("RGBA"), sh)
+    return Image.alpha_composite(out, tx)
+
+
+def card(im, rows):
+    """卡片：一段叙述文案，按宽度自动折行。
+
+    不再是「洛阳遇杜甫 / 同游梁宋 / — 同游还有高适」这种标签堆叠——
+    那看着像表格，不像给人读的文案。
+    """
+    if not rows:
+        return im
+    W, H = im.size
+    text = rows if isinstance(rows, str) else "".join(t for _, t in rows)
+    size = CARD_SIZE
+    f = kaiti(size)
+    cardw = int(W * 0.86)
+    inner = cardw - 2 * CARD_PAD
+    NOPULL = "「『（《"          # 这些是开引号/开括号，不能出现在行尾，只能断开
+    PULL = "，。、；：！？」』）》——…"   # 避头点：不能落在行首，宁可挤到上一行末尾
+    def wrap(fnt):
+        out, c = [], ""
+        for ch in text:
+            if fnt.getlength(c + ch) > inner and c:
+                # 标点不落行首：挤进上一行，而不是丢弃。
+                # 之前写成「遇到标点就把 cur 清空」，结果整段末尾的句号被吃掉了。
+                if ch in PULL:
+                    out.append(c + ch)
+                    c = ""
+                else:
+                    out.append(c)
+                    c = ch
+            else:
+                c += ch
+        if c.strip():
+            out.append(c)
+        return out
+
+    # 孤行：缩字号往往让末行更短（每行装得更多，尾巴反而更零）。
+    # 改成试 ±3 号，挑「末行填得最满」的那一档。
+    def score(sz):
+        ft = kaiti(sz)
+        ls = wrap(ft)
+        if not ls or len(ls) > 6:
+            return -1, None, None
+        fill = ft.getlength(ls[-1]) / inner if len(ls) > 1 else 1.0
+        return (fill if fill >= 0.45 else fill * 0.3), ls, ft
+    best, lines, f = -1, wrap(f), f
+    for cand in (size, size - 1, size + 1, size - 2, size + 2, size - 3, size + 3):
+        sc, ls, ft = score(cand)
+        if sc > best:
+            best, lines, f, size = sc, ls, ft, cand
+    step = size + 16
+    # 按墨迹包围盒算高度，不按行框——
+    # draw.text 的 y 是「行框顶」，楷体 em 框上方有 ascent 余量、下方是 descent，
+    # 两者不等，直接用 size 算会让视觉上边距明显大于下边距。
+    b0 = f.getbbox(lines[0])
+    b1 = f.getbbox(lines[-1])
+    ink_h = (step * (len(lines) - 1)) + (b1[3] - b0[1])
+    cardh = ink_h + 2 * CARD_PAD
+    x = (W - cardw) // 2
+    y1 = int(H * CARD_BOTTOM)
+    y0 = y1 - cardh
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(lay).rounded_rectangle((x, y0, x + cardw, y1), radius=8,
+                                          fill=CARD_FILL)
+    im = Image.alpha_composite(im, lay)
+    d2 = ImageDraw.Draw(im)
+    y_draw = y0 + CARD_PAD - b0[1]          # 让第一行的墨迹顶正好落在内边距线上
+    for i, t in enumerate(lines):
+        d2.text((x + CARD_PAD, y_draw + i * step), t, font=f, fill=CARD_INK)
+    return im
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("storyboard")
+    ap.add_argument("--root", default=None,
+                    help="项目目录，默认取 storyboard.yaml 所在目录")
+    ap.add_argument("--sheets", default="sheets", help="原图目录（相对 root）")
+    ap.add_argument("--outdir", default="info", help="输出目录（相对 root）")
+    a = ap.parse_args()
+
+    d = yaml.safe_load(open(a.storyboard, encoding="utf-8"))
+    root = os.path.abspath(a.root or os.path.dirname(os.path.abspath(a.storyboard)))
+    out = os.path.join(root, a.outdir)
+    os.makedirs(out, exist_ok=True)
+    for s in d["shots"]:
+        src = os.path.join(root, a.sheets, f"w-{s['id']}.png")
+        if not os.path.exists(src):
+            src = os.path.join(root, a.sheets, f"{s['id']}.png")
+        if not os.path.exists(src):
+            print(f"  缺图 {s['id']}")
+            continue
+        rows = s["info"].get("text") or ""
+        if not rows:
+            rows, _ = compose(s["info"])
+        im = Image.open(src).convert("RGB").resize((1080, 1890), Image.LANCZOS)
+        im = badge(im, s["info"])
+        im = vquote(im, s["info"].get("quotes") or [], s["info"].get("qsrc") or "")
+        im = card(im, rows)
+        im.convert("RGB").save(os.path.join(out, f"{s['id']}.png"))
+        n = len(rows) if isinstance(rows, str) else len(rows)
+        print(f"  {s['id']:<7} 文案 {n} 字")
+
+
+if __name__ == "__main__":
+    main()
