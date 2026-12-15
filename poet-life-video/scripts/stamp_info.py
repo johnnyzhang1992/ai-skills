@@ -85,9 +85,9 @@ def compose(info):
     return out[:MAX_LINES], over
 
 
-def badge(im, info):
+def badge(canvas, probe, info):
     """角标：无底衬、白字加描影；文字在行框内垂直居中，上下留白相等。"""
-    W, H = im.size
+    W, H = canvas.size
     txt = f"{info['year']} · {info['reign']} · {num(info['age'])}岁"
     f = kaiti(BADGE_SIZE)
     x, box_h = BADGE_X, BADGE_BOX_H
@@ -101,8 +101,9 @@ def badge(im, info):
     sh = sh.filter(ImageFilter.GaussianBlur(7))
     tx = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(tx).text((x, y), txt, font=f, fill=(252, 251, 247, 255))
-    im = Image.alpha_composite(im.convert("RGBA"), sh)
-    return Image.alpha_composite(im, tx)
+    canvas.alpha_composite(sh)
+    canvas.alpha_composite(tx)
+    return canvas
 
 
 def split_couplet(quotes):
@@ -119,7 +120,7 @@ def split_couplet(quotes):
     return out
 
 
-def vquote(im, quotes, src=""):
+def vquote(canvas, probe, quotes, src=""):
     """右上竖排：一联拆两列后，字号只按句式分档，全片一致。
 
     src 非空时在竖列右上方落一个小字出处。名句不是主角写的就必须标，
@@ -127,9 +128,9 @@ def vquote(im, quotes, src=""):
     「那是杜甫写的，不是李白」干净（后者与卡片前半句重复）。
     """
     if not quotes:
-        return im
+        return canvas
     quotes = split_couplet(quotes)
-    W, H = im.size
+    W, H = canvas.size
     longest = max(len(q) for q in quotes)
     size = 76 if longest <= 6 else (64 if longest <= 8 else 56)
     step = size + 8
@@ -137,7 +138,7 @@ def vquote(im, quotes, src=""):
         size -= 4
         step = size + 8
     f = kaiti(size)
-    g = im.convert("L")
+    g = probe.convert("L")
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     tx = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ds, dt = ImageDraw.Draw(sh), ImageDraw.Draw(tx)
@@ -166,19 +167,20 @@ def vquote(im, quotes, src=""):
         ds.text((sx + 2, sy + 2), src, font=fs, fill=(0, 0, 0, 235))
         dt.text((sx, sy), src, font=fs, fill=(252, 251, 247, 255))
     sh = sh.filter(ImageFilter.GaussianBlur(11))
-    out = Image.alpha_composite(im.convert("RGBA"), sh)
-    return Image.alpha_composite(out, tx)
+    canvas.alpha_composite(sh)
+    canvas.alpha_composite(tx)
+    return canvas
 
 
-def card(im, rows):
+def card(canvas, probe, rows):
     """卡片：一段叙述文案，按宽度自动折行。
 
     不再是「洛阳遇杜甫 / 同游梁宋 / — 同游还有高适」这种标签堆叠——
     那看着像表格，不像给人读的文案。
     """
     if not rows:
-        return im
-    W, H = im.size
+        return canvas
+    W, H = canvas.size
     text = rows if isinstance(rows, str) else "".join(t for _, t in rows)
     size = CARD_SIZE
     f = kaiti(size)
@@ -231,12 +233,12 @@ def card(im, rows):
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(lay).rounded_rectangle((x, y0, x + cardw, y1), radius=8,
                                           fill=CARD_FILL)   # 与封面卡片同一个底衬色
-    im = Image.alpha_composite(im, lay)
-    d2 = ImageDraw.Draw(im)
+    canvas.alpha_composite(lay)
+    d2 = ImageDraw.Draw(canvas)
     y_draw = y0 + CARD_PAD - b0[1]          # 让第一行的墨迹顶正好落在内边距线上
     for i, t in enumerate(lines):
         d2.text((x + CARD_PAD, y_draw + i * step), t, font=f, fill=CARD_INK)
-    return im
+    return canvas
 
 
 def main():
@@ -247,12 +249,17 @@ def main():
                     help="项目目录，默认取 storyboard.yaml 所在目录")
     ap.add_argument("--sheets", default="sheets", help="原图目录（相对 root）")
     ap.add_argument("--outdir", default="info", help="输出目录（相对 root）")
+    ap.add_argument("--layers", default=None,
+                    help="另存透明信息层到该目录，供 build_video 叠在推拉之上")
     a = ap.parse_args()
 
     d = yaml.safe_load(open(a.storyboard, encoding="utf-8"))
     root = os.path.abspath(a.root or os.path.dirname(os.path.abspath(a.storyboard)))
     out = os.path.join(root, a.outdir)
     os.makedirs(out, exist_ok=True)
+    if not a.layers:
+        a.layers = out + "-layers"      # 默认也产出层
+    os.makedirs(a.layers, exist_ok=True)
     for s in d["shots"]:
         src = os.path.join(root, a.sheets, f"w-{s['id']}.png")
         if not os.path.exists(src):
@@ -263,11 +270,18 @@ def main():
         rows = s["info"].get("text") or ""
         if not rows:
             rows, _ = compose(s["info"])
-        im = Image.open(src).convert("RGB").resize((1080, 1890), Image.LANCZOS)
-        im = badge(im, s["info"])
-        im = vquote(im, s["info"].get("quotes") or [], s["info"].get("qsrc") or "")
-        im = card(im, rows)
-        im.convert("RGB").save(os.path.join(out, f"{s['id']}.png"))
+        # 信息层画在视频坐标系（1080×1920）上，独立成透明层。
+        # 绝不能烤进原图——那样 zoompan 会连字一起缩放位移：
+        # out 镜 z=1.10 时卡片下缘从 0.800 被推到 0.773，看着就是“偏上”。
+        base = Image.open(src).convert("RGB").resize((1080, 1920), Image.LANCZOS)
+        lay = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+        lay = badge(lay, base, s["info"])
+        lay = vquote(lay, base, s["info"].get("quotes") or [], s["info"].get("qsrc") or "")
+        lay = card(lay, base, rows)
+        # 透明信息层（给 build_video 叠在推拉之上）＋ 压平预览（给人看）
+        lay.save(os.path.join(a.layers, f"{s['id']}.png"))
+        Image.alpha_composite(base.convert("RGBA"), lay).convert("RGB").save(
+            os.path.join(out, f"{s['id']}.png"))
         n = len(rows) if isinstance(rows, str) else len(rows)
         print(f"  {s['id']:<7} 文案 {n} 字")
 

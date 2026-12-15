@@ -195,8 +195,28 @@ def render(story, tl, a):
         out = f"x{i}" if i < nf - 1 else "base"
         fc.append(f"[{prev}][v{i}]xfade=transition=fade:duration={trans}:offset={tl['offsets'][i-1]:.3f}[{out}]")
         prev = out
+    # 信息层：单帧输入 + overlay，按镜的可见窗口 enable。
+    # 绝不能烤进原图——zoompan 会连字一起缩放：out 镜 z=1.10 时
+    # 卡片下缘从 0.800 被推到 0.773，看着就是“偏上”。
+    lay_inputs, lay_filters, prev2 = [], [], prev
+    if a.layers:
+        k = nf
+        for i, it in enumerate(its):
+            f = os.path.join(a.layers, f"{it['id']}.png")
+            if not os.path.exists(f):
+                continue
+            args += ["-i", f]
+            b0 = tl["bounds"][i]
+            b1 = tl["bounds"][i + 1] if i + 1 < len(tl["bounds"]) else tl["total"]
+            outn = f"L{i}"
+            lay_filters.append(
+                f"[{prev2}][{k}:v]overlay=0:0:enable='between(t,{b0:.3f},{b1:.3f})'[{outn}]")
+            prev2, k = outn, k + 1
+        fc += lay_filters
+        prev = prev2
+
     tail = getattr(a, "tail", 0.0) or 0.0
-    fc.append(f"[{prev}]tpad=stop_mode=clone:stop_duration={0.4 + tail:.3f},"
+    fc.append(f"[{prev2}]tpad=stop_mode=clone:stop_duration={0.4 + tail:.3f},"
               f"trim=0:{tl['total'] + tail:.3f},setpts=N/{fps}/TB,"
               f"fade=t=out:st={tl['total'] + tail - 0.9:.3f}:d=0.9[out]")
 
@@ -255,6 +275,8 @@ def main():
     ap.add_argument("--cover", help="内嵌封面 PNG（attached_pic）")
     ap.add_argument("--tail", type=float, default=1.2,
                     help="结尾留白秒数：淡出黑场＋音频补尾，避免 -shortest 切掉最后一句")
+    ap.add_argument("--layers", help="透明信息层目录（stamp_info 产出）。"
+                    "给了就叠在推拉之上，卡片不再被 zoompan 带偏")
     ap.add_argument("--draft", action="store_true",
                     help="草稿：跳过 3× 上采样与逐帧推拉，veryfast 编码，快一个数量级")
     ap.add_argument("--info", default="info", help="带信息层的图目录（优先于 --panels）")
