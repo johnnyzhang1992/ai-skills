@@ -108,6 +108,7 @@ SK=~/.workbuddy/skills/poet-life-video; cd "$SK"
 - **画风走 A 暖调水彩绘本，不用 Q 版**；暗的镜头（狱、夜江、空舟）切 **A-4 冷色变体**——
   同一条支线换色调不换画法，一组图才不裂。代价：Q 版角色卡八项作废，要重写成年写实形貌卡。
 - **念白引诗 ≤2 句**，且必须①小学课本级 ②替换而非追加 ③**不报篇名与作者**。
+- **样式全片固定，内容超了就删字，不许缩字号**——缩字号会让翻页时字忽大忽小。
   提篇名（"《静夜思》就写在这几年"）不算引诗，但画面上就不要再出现那句诗。
 - **一张图装多格**，但**保持不密集**——密度 ≤4。
 - **时空定位每镜都要**：年 · 龄 · 纪年（天宝十四载 / 755），年龄按虚岁。这是观众跟着走的那条线。
@@ -127,7 +128,8 @@ SK=~/.workbuddy/skills/poet-life-video; cd "$SK"
 | `references/open-questions.md` | ✓ 已定三条 + 待定六条（A 画幅最上游） |
 | `references/image-style.md` | ◐ 画幅、四档格子几何、出图三条、未验证项 |
 | `references/narration.md` | ◐ 已定参数、写稿反推、三条引诗规则、多音字与电平 |
-| `references/subtitle.md` `video-spec.md` | 空占位 |
+| `references/subtitle.md` | ✓ **信息层样式规范**：三块分区、卡片固定尺寸、竖排拆两列、豆腐块字符表、文案与念白分工 |
+| `references/video-spec.md` | ◐ wan 跑通记录、渲染提速、封面卡片参数；时间轴数学已验证 |
 | `examples/li-bai/storyboard.yaml` | ✓ 10 镜 / 18 格 / 179 字 / 80 秒，`--check` 通过 |
 
 ## 与兄弟技能的边界
