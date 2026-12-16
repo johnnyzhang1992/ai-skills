@@ -77,13 +77,21 @@ def main():
     fl.append('[vb]format=yuv420p[vout]')
 
     n_pic = len(pics); n_vid = len([p for p in pics if dur(p[0])])
-    vi = 0
+    vi = 0; shift = 0
     for i, (p, _) in enumerate(pics):
         if dur(p) is None: continue
         st = offs[i - 1] if i >= 1 else 0.0
         fl.append(f'[{i}:a]atrim=0:{LEN[i]:.3f},asetpts=PTS-STARTPTS,aresample=44100,'
                   f'adelay={int(st*1000)}|{int(st*1000)}[sv{vi}]')
         vi += 1
+    if vi == 0:
+        # 纯图片序列（技能说的「不花积分也能做」那条路）没有任何音轨，
+        # amix=inputs=0 会直接报错。补一条静音源，保持图形状不变。
+        ins += ['-f', 'lavfi', '-t', f'{TOTAL:.3f}', '-i', 'anullsrc=r=44100:cl=stereo']
+        sil = len([x for x in ins if x == '-i']) - 1
+        fl.append(f'[{sil}:a]atrim=0:{TOTAL:.3f},asetpts=PTS-STARTPTS[sv0]')
+        vi = 1
+        shift = 1          # 占掉一个输入位，后面 amb/narr 的索引要跟着挪
     K = [(0.0, a.sfx_hi)]
     for s, e in NW:
         K += [(round(max(s-0.25, 0), 3), a.sfx_hi), (round(s, 3), a.sfx_vol),
@@ -96,7 +104,7 @@ def main():
     fl.append(''.join(f'[sv{j}]' for j in range(vi)) +
               f'amix=inputs={vi}:duration=longest:normalize=0,volume=eval=frame:volume=\'{expr}\','
               f'afade=t=out:st={TOTAL-1.2:.3f}:d=1.2[sfx]')
-    ai = n_pic  # 视频段音频就在 [i:a]，不占额外输入索引
+    ai = n_pic + shift   # 视频段音频就在 [i:a]，不占额外输入索引；shift 见上面静音源
     if a.amb:
         ins += ['-i', a.amb]
         fl.append(f'[{ai}:a]atrim=0:{TOTAL},asetpts=PTS-STARTPTS,volume={a.amb_vol},'
