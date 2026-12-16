@@ -61,11 +61,41 @@ RATE = 0.32  # seedtts3＋雄厚配音，套 atempo=0.85 后实测
 
 
 def strip_md(t):
-    t = re.sub(r'^#{1,6}\s*', '', t, flags=re.M)
-    t = re.sub(r'\*\*|__|`', '', t)
-    t = re.sub(r'^[-*]\s+', '', t, flags=re.M)
-    t = re.sub(r'^>\s?', '', t, flags=re.M)
-    return t
+    """把稿面转成可念的连续文本。
+
+    ⚠ 章节小标题必须**整行删掉**，不能只去掉 `##`。
+      播客稿的章节行是「## 一　他最想干的不是写诗」，
+      只去 ## 会留下「一　他最想干的不是写诗」——TTS 会原样念出来，
+      听众听到的是"一 他最想干的不是写诗"，非常尴尬。
+      标题是给剪辑和章节表用的，不进音频。
+    """
+    CN = '一二三四五六七八九十'
+    out = []
+    for ln in t.split('\n'):
+        raw = ln.strip()
+        m = re.match(r'^#{1,6}\s*(.*)$', raw)
+        if m:
+            body = m.group(1).strip()
+            # 「一　标题」「一、标题」「1 标题」「第X章」——整行是章节行，丢
+            if re.match(rf'^[{CN}]+[\s　、．.·]+\S', body) or re.match(r'^\d+[\s.、]+\S', body) \
+               or re.match(r'^第[{CN}\d]+[章节期]', body):
+                continue
+            continue                      # 任何 # 行都不进音频
+        if not raw:
+            out.append('')
+            continue
+        if re.match(r'^>{1,6}\s', raw) or raw.startswith('>'):
+            continue                      # 引用块多是写稿备注
+        if raw.startswith('```') or set(raw) <= set('-— '):
+            continue                      # 代码围栏与分隔线
+        if re.match(rf'^[{CN}]+[\s　、．.·]+\S', raw) or re.match(r'^\d+[\s.、]+\S', raw):
+            continue                      # 没带 # 的裸章节行也丢
+        x = raw
+        x = re.sub(r'\*\*|__|`', '', x)
+        x = re.sub(r'^[-*]\s+', '', x)
+        x = re.sub(r'^>\s?', '', x)
+        out.append(x)
+    return '\n'.join(out)
 
 
 def main():
