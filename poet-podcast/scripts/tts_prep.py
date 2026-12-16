@@ -57,7 +57,14 @@ LIMIT = {  # 模型 → prompt 上限（2026-12-16 model ls 实测）
     'seedtts3': 10000, 'minimax_speech_2.8_hd': 10000, 'minimax_speech_2.6_hd': 10000,
     'seed_audio_v1': 3000, 'seed_audio_v1_5': 300, 'legacy_tts': 300,
 }
-RATE = 0.32  # seedtts3＋雄厚配音，套 atempo=0.85 后实测
+# 语速随文本长度变（seedtts3＋雄厚配音，原始未变速实测）：
+#   420 字 → 0.259   274–281 字 → 0.271–0.275   3255 字 → 0.237
+# 播客稿都是 3000 字级，用 0.24；短稿另算。别再用 0.32——那是"套完 0.85 的短稿"值，
+# 拿它估播客会偏高近 40%（估 17.4 分，实测 12:52）。
+def rate_for(nchar):
+    if nchar >= 2000: return 0.240
+    if nchar >= 800:  return 0.255
+    return 0.275
 
 
 def strip_md(t):
@@ -156,7 +163,7 @@ def main():
     real = sum(1 for c in txt if c not in '，。？、；：「」《》（）·— \n')
     with open(base + '-对照.md', 'w', encoding='utf-8') as w:
         w.write(f"# {os.path.basename(base)} TTS 替换对照\n\n")
-        w.write(f"稿面字符 {len(txt)} ｜ 实读 {real} 字 ｜ 估算 {real*RATE/60:.1f} 分钟\n\n")
+        w.write(f"稿面字符 {len(txt)} ｜ 实读 {real} 字 ｜ 估算 {real*rate_for(real)/60:.1f} 分钟\n\n")
         w.write("| 原 | 送稿 | 原因 |\n|---|---|---|\n")
         for x, y, z in chg:
             w.write(f"| {x} | {y} | {z} |\n")
@@ -171,7 +178,8 @@ def main():
         print(f"  ✗ 超 {a.model} 上限 {lim}（现 {len(txt)}）→ 可换：{ok or '需拆段'}")
     else:
         print(f"  ✓ 在 {a.model} 上限 {lim} 之内")
-    print(f"  时长估算 {real*RATE/60:.1f} 分钟（{RATE} 秒/字，不含段间留白）")
+    R = rate_for(real)
+    print(f"  时长估算 {real*R/60:.1f} 分钟（{R} 秒/字，实测口径，不含段间留白）")
     print("  ⚠ 生成后务必实测：measure_audio.py，看每字是否 0.28–0.36、mean 是否 −15")
 
 
