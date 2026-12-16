@@ -7,7 +7,7 @@
 封面：底**不要压太暗**（保住它被选中的理由），右上竖版标题+作者，可选左下一句诗。
 尾帧：底压到亮度 ~40，正文横排居中、按原文自然换行，整块迭代居中到 (540,960)。
 """
-import argparse, os
+import argparse, re, os
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 from make_layers import text_layer, FONT
 
@@ -21,16 +21,36 @@ def darken(src, bright, sat=0.85, blur=1.2):
     return im.filter(ImageFilter.GaussianBlur(blur))
 
 
-def cover(src, title, author, line=None, out='cover.png', plate=0):
-    """右上竖版：标题 108/116 右190 顶200；作者 62/68 右398 低56；诗句 80/88 左下"""
-    base = darken(src, 0.66, 0.88, 0.8)          # 只压 1/3，保住灯海/主体
-    cols = [(title, 190, 108, 116, 200), (author, 398, 62, 68, 256)]
+def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
+          title_size=108, bright=0.66):
+    """右上竖版：标题 108/116 右190 顶200；作者 62/68 右398 低56；诗句 80/88 左下。
+
+    诗句含「，」时自动拆两列（对句），列距 23；并按字数反算 top，
+    保证墨迹底 ≤1287（避开平台左下角时长角标）。
+    """
+    base = darken(src, bright, 0.88, 0.8)        # 只压 1/3，保住灯海/主体
+    ts = title_size
+    cols = [(title, 190, ts, ts + 8, 200)]
+    ar = 398 if ts <= 120 else 398 + (ts - 108)
+    if dynasty:
+        # 朝代小字在上（46/52 顶250），姓名在下（62/68 顶372），同一竖列，不加括号
+        cols += [(dynasty, ar, 46, 52, 250), (author, ar, 62, 68, 372)]
+    else:
+        cols.append((author, ar, 62, 68, 256))
     if line:
-        # 顶 800 → 墨迹底 1263。三条安全线取最严的：
-        #   9:16 底部 UI ≤1536 ／ 3:4 平台裁切 ≤1427 ／ 左下时长角标 ≤1287
-        # 只算裁切线不够——平台还会在裁切区底部叠「00:26」角标，诗句列在最左正好撞上。
-        cols.append((line, 880, 80, 88, 800))
-    L = text_layer(cols, plate=plate, shadow_alpha=185, shadow_blur=8)
+        # 三条安全线取最严的：9:16 底部 UI ≤1536 ／ 3:4 裁切 ≤1427 ／ 左下时长角标 ≤1287
+        parts = [x for x in re.split(r'[，、；]', line) if x.strip()]
+        if len(parts) > 1:
+            # 对句拆两列，列距 23（字幕定稿值）；右列在前
+            n = max(len(x) for x in parts)
+            # 末字墨迹高不是 size——楷体含下空，实测约 1.4×size
+            top = 1287 - ((n - 1) * 88 + int(80 * 1.4))
+            top = max(top, 200 + ts + 40)        # 别顶到标题
+            for i, x in enumerate(parts[:2]):
+                cols.append((x, 140 + i * 103, 80, 88, top))
+        else:
+            cols.append((line, 880, 80, 88, 800))
+    L = text_layer(cols, plate=plate, shadow_alpha=175, shadow_blur=7)   # 定稿值；加粗被退回过
     res = Image.alpha_composite(base.convert('RGBA'), L).convert('RGB')
     res.save(out, quality=95)
     b = L.split()[3].getbbox()
@@ -79,6 +99,9 @@ if __name__ == '__main__':
     c.add_argument('--src', required=True); c.add_argument('--title', required=True)
     c.add_argument('--author', required=True); c.add_argument('--line')
     c.add_argument('--out', default='cover/封面.png'); c.add_argument('--plate', type=int, default=0)
+    c.add_argument('--dynasty', help='朝代小字冠于姓名上方（如 唐代）；不传则只排作者')
+    c.add_argument('--title-size', type=int, default=108, help='标题字身，定稿 108')
+    c.add_argument('--bright', type=float, default=0.66, help='底图压暗系数，亮底可提到 0.8')
     f = sub.add_parser('full')
     f.add_argument('--src', required=True); f.add_argument('--title', required=True)
     f.add_argument('--author', required=True)
@@ -87,7 +110,8 @@ if __name__ == '__main__':
     a = ap.parse_args()
     os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)
     if a.mode == 'cover':
-        cover(a.src, a.title, a.author, a.line, a.out, a.plate)
+        cover(a.src, a.title, a.author, a.line, a.out, a.plate, a.dynasty,
+          title_size=a.title_size, bright=a.bright)
     else:
         rows = [(a.title, 96, 0), (a.author, 46, 64)] + [(t, 52, 104 if i == 0 else 0) for i, t in enumerate(a.lines)]
         hcenter(a.src, rows, a.out)

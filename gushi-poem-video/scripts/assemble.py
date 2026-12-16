@@ -81,7 +81,7 @@ def main():
     for i, (p, _) in enumerate(pics):
         if dur(p) is None: continue
         st = offs[i - 1] if i >= 1 else 0.0
-        fl.append(f'[{n_pic+vi}:a]atrim=0:{LEN[i]:.3f},asetpts=PTS-STARTPTS,aresample=44100,'
+        fl.append(f'[{i}:a]atrim=0:{LEN[i]:.3f},asetpts=PTS-STARTPTS,aresample=44100,'
                   f'adelay={int(st*1000)}|{int(st*1000)}[sv{vi}]')
         vi += 1
     K = [(0.0, a.sfx_hi)]
@@ -94,10 +94,11 @@ def main():
     expr = env(K)
     assert expr.count('(') == expr.count(')'), 'duck 包络括号不平衡'
     fl.append(''.join(f'[sv{j}]' for j in range(vi)) +
-              f'amix=inputs={vi}:duration=longest:normalize=0,volume=eval=frame:volume={expr},'
+              f'amix=inputs={vi}:duration=longest:normalize=0,volume=eval=frame:volume=\'{expr}\','
               f'afade=t=out:st={TOTAL-1.2:.3f}:d=1.2[sfx]')
-    ai = n_pic + vi
+    ai = n_pic  # 视频段音频就在 [i:a]，不占额外输入索引
     if a.amb:
+        ins += ['-i', a.amb]
         fl.append(f'[{ai}:a]atrim=0:{TOTAL},asetpts=PTS-STARTPTS,volume={a.amb_vol},'
                   f'afade=t=in:st=0:d=2.0,afade=t=out:st={TOTAL-3.0:.3f}:d=3.0[amb]')
         ai += 1
@@ -107,9 +108,8 @@ def main():
         fl.append(f'[{base+j}:a]aresample=44100,adelay={int(s*1000)}|{int(s*1000)}[n{j}]')
     chain = '[sfx]' + ('[amb]' if a.amb else '') + ''.join(f'[n{j}]' for j in range(len(nars)))
     n_in = 1 + (1 if a.amb else 0) + len(nars)
-    fl.append(f'{chain}amix=inputs={n_in}:duration=first:normalize=0,'
+    fl.append(f'{chain}amix=inputs={n_in}:duration=longest:normalize=0,'
               f'loudnorm=I=-16:TP=-2:LRA=11,atrim=0:{TOTAL}[aout]')
-    if a.amb: ins += ['-i', a.amb]
     for f, s in nars: pass
 
     os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)

@@ -71,3 +71,12 @@ rm -rf ~/.workbuddy/skills/<名> && ln -s ~/ai-skills/<名> ~/.workbuddy/skills/
 验证：`stat -f "%N inode=%i" ~/ai-skills/<名>/scripts/*.py ~/.workbuddy/skills/<名>/scripts/*.py` 应同 inode。
 
 `/tmp/` 下的素材重启即丢，实验产物要落到项目目录。
+
+**assemble.py 给带音轨的视频段配旁白时两处索引／转义 bug（2026-12-17《商山早行》实测）**：
+① duck 包络 `volume={expr}` 里的 `if(lt(t,0.0),...)` 逗号被 ffmpeg 当成滤镜分隔符，报 `No such filter: '0.0)'`。表达式必须用单引号裹住：`volume=eval=frame:volume='{expr}'`。纯 PNG 输入时包络退化成常数、不带逗号，所以这个坑以前一直没暴露。
+② 视频段自带音频流就在 `[i:a]`，脚本却写成 `[n_pic+vi:a]`，报 `Invalid file index`；环境声入口 `ai = n_pic + vi` 同理要改成 `ai = n_pic`。两处都已修在 `scripts/assemble.py`。另外旁白从 0 秒起会让包络首段除零，起点给 `:300`（0.3 秒）即可，音频开头本来就是静音，听感无差。
+
+**assemble.py 带封面+尾帧 PNG 时音频被截断／声轨错位（2026-12-17 二修）**：
+① 脚本把 amb 的 `-i` 追加在 narr 之后、却按 amb 在 narr 之前的索引引用，导致 **amb 与 narr 实际互换**（上一版成片里旁白被当环境声压低、风声按旁白处理）。修法：amb 的 `ins += ['-i', a.amb]` 必须写在 narr 的 `-i` 循环之前。
+② `amix=inputs=N:duration=first` 的第一路是视频段自带的静音音轨（只到最后一帧 F6 结束 20.35s），而总片长 23.35s（尾帧 PNG 时长更长）——音轨被截到 20.4s，尾帧段没声。改 `duration=longest` 再 `atrim=0:TOTAL`。以后每加一段 PNG 头/尾都要量 `ffprobe stream=duration` 核对音视频等长。
+③ 封面（带字 PNG）和尾帧全文卡都是 **纯静止**，别塞进 zoompan；否则字被重采样发糊。只有六帧视频段带推拉。
