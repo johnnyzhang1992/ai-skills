@@ -33,8 +33,8 @@ description: "Use when the user asks for a Chinese poet's (or a group of poets')
 2. 写 `pages.yaml`：每页 `kicker` + `title`（一人一页再加 `person`）→ 四格 `head` / `text` / `scene`；清单页写 `layout: works` 的 `frames` + `columns`。字段规则见 `references/comic-guide.md` 第二节。
 3. 定**角色卡**：年龄、脸型、眉眼、须、衣、冠、鞋、随身物八项一次写全，逐格复用；年龄随页递增。合册每人一份，群像封面逐位给可对照的面部参数。
 4. 文案门禁 `--check`；不过不出图。随后出一版**占位版式**（插画缺失自动画灰块）确认排版与文案。
-5. 出插画（两种模式，见下节）：**模式 B 已整本验证，作为新套默认**——每页 1 张 1536×1024 的 2×2 拼版图，`plan_images.py` 拿场景段、`slice_sheet.py` 切成 4 格；模式 A 是每格 1 张、每页 4 张。`ImageGen` 一律 `revise: false`。**先出 1 页验证画风，过了再整批**。
-6. 封面：单独用 **1024×1536 竖版**生成（横版再裁会把两侧人物切掉），先 PIL 裁 `top 3:4`（常用 `(0,80,1024,1445)`）去掉底部水印，存成 `panels/cover.png`，再 `--cover` 合成。脚本不裁水印。
+5. **出插画走即梦画板，不自动生成**（规范见本文末「即梦出图规范」）。先按模式 B 整理每页 1 张 2×2 拼版提示词 → 复用或新建画布 → 写提示词与空图片占位节点 → **停下来报预算、等用户点生成**。用户点完通知后，才下载、`slice_sheet.py` 切四格、`fix_frames.py` 裁框。
+6. 封面：单独用 **2:3 竖版**（1.5K）写提示词节点，用户点完后裁 `top 3:4` 去水印，存成 `panels/cover.png`，再 `--cover` 合成。脚本不裁水印。
 7. 合成：正文页分批跑（一次 1–2 页），避免批量 SIGKILL；`--out` 指向新目录可重跑不覆盖交付稿。
 8. 复核：`qc_grid` 拼接触表一次看整批；只重出不合格项。一人一页的套再把各页页头裁 300px 拼对比图，核姓名胶囊。
 9. 归档：`pages.yaml` / `sources.md` 复制到 `examples/<slug>-comic/`，新坑补进 `references/comic-guide.md` 第十节。
@@ -42,6 +42,9 @@ description: "Use when the user asks for a Chinese poet's (or a group of poets')
 文案门禁不通过不进入出图；占位版式没确认不批量出图。
 
 ## 出图模式（2026-11-09 实测新增）
+
+> **出图一律走即梦 CLI + 画板提示词节点，不自动生成图片。**
+> 完整规范见本文末「即梦出图规范」一节，**开工前必读**。
 
 | | 模式 A 单格 | 模式 B 拼版 |
 |---|---|---|
@@ -97,33 +100,33 @@ pages:
 在技能根目录运行：
 
 ```bash
-SK=~/.workbuddy/skills/poet-life-illustrations
+SK=/Users/johnnyzhang/.workbuddy/skills/poet-life-illustrations
 cd "$SK"
 
 # 文案门禁（不过不出图）
-python3 -m scripts.compose_comic build/<slug>/comic/pages.yaml --check
+.venv/bin/python -m scripts.compose_comic build/<slug>/comic/pages.yaml --check
 
 # 占位版式 / 单页合成 / 全量合成 / 封面
-python3 -m scripts.compose_comic build/<slug>/comic/pages.yaml --pages p1
-python3 -m scripts.compose_comic build/<slug>/comic/pages.yaml --pages p1,p2
-python3 -m scripts.compose_comic build/<slug>/comic/pages.yaml
-python3 -m scripts.compose_comic build/<slug>/comic/pages.yaml --cover
+.venv/bin/python -m scripts.compose_comic build/<slug>/comic/pages.yaml --pages p1
+.venv/bin/python -m scripts.compose_comic build/<slug>/comic/pages.yaml --pages p1,p2
+.venv/bin/python -m scripts.compose_comic build/<slug>/comic/pages.yaml
+.venv/bin/python -m scripts.compose_comic build/<slug>/comic/pages.yaml --cover
 
 # 回归重跑：输出到新目录、插画指向已有 panels，不覆盖交付稿
-python3 -m scripts.compose_comic build/<slug>/comic/pages.yaml \
+.venv/bin/python -m scripts.compose_comic build/<slug>/comic/pages.yaml \
   --pages p8 --out /tmp/pli-real --panels build/<slug>/comic/panels
 
 # 竖版封面先裁水印再合成（脚本不裁）
-python3 -c "from PIL import Image; im=Image.open('<竖版原图>').convert('RGB'); \
+.venv/bin/python -c "from PIL import Image; im=Image.open('<竖版原图>').convert('RGB'); \
   im.crop((0,80,1024,1445)).save('build/<slug>/comic/panels/cover.png')"
 
 # 接触表
-python3 -m scripts.qc_grid build/<slug>/comic/panels \
+.venv/bin/python -m scripts.qc_grid build/<slug>/comic/panels \
   --cols 4 --thumb 240 --out build/<slug>/comic/qc-grid.png
 
 # 模式 B：出图预算 / 场景段 / 拼版切片
-python3 -m scripts.plan_images build/<slug>/comic/pages.yaml --emit /tmp/sheets.md
-python3 -m scripts.slice_sheet <拼版图.png> --page p8 --out build/<slug>/comic/panels
+.venv/bin/python -m scripts.plan_images build/<slug>/comic/pages.yaml --emit /tmp/sheets.md
+.venv/bin/python -m scripts.slice_sheet <拼版图.png> --page p8 --out build/<slug>/comic/panels
 ```
 
 - `--check` 只查文案，退出码 1 表示有超行／超宽／缺 `scene`／清单页帧数不对。
@@ -191,9 +194,83 @@ build/<slug>/comic/
 
 需要大幅面写实水墨、单幅叙事图（封面 + 8–19 张 1080×1440）时，仍走原流水线：`timeline.yaml` → `validate_timeline` → `render_gates`（门禁 A/B）→ `render_prompts`（含 `prompts/compact/`）→ 出图 → `compose_cover` / `compose_article` / `compose_cards` → `qc_face_sheet`。要点是唯一面部锚点（三视图只出正面一张）、景别物理参照物、气质与用色分离。辅助命令：`status.py` 一屏看场次/年龄/景别/已出图，`peek.py` 出缩略图看单张。这条线的产物是长文配图，不是科普长图。
 
+## 即梦出图规范（2026-12-11 起强制执行）
+
+**出图只用即梦 CLI（`dreamina-canvas`），并且只写提示词、不点生成。** ImageGen 一类自动出图的路径停用。
+
+### 一、模型与参数
+
+| 项 | 取值 |
+|---|---|
+| 模型 | **`seedream_5.5`**（Seedream 5.5），别名 `5.5` |
+| 分辨率 | **`1.5K`**（默认，不升 2K／3K，省积分） |
+| 正文拼版 | `--ratio 3:2`，出 1872×1248，切片后每格 768×512 |
+| 封面 | `--ratio 2:3`，出 1248×1872，裁 `(0,0,1024,1365)` 得 3:4 |
+| `--count` | 留默认 1 |
+
+- 单张 `quote.maxCredits` 一般 5 积分。**开工前必须按张数算总积分报给用户。**
+- **出图张数口径（每次开工先算，不许超）**：正文页数 + 1 张封面。8 页正文 = **9 张**，7 页 = 8 张，6 页 = 7 张。清单页复用正文图，不额外出图。返工、补格另计，但要单独说明。
+- **必须 2×2 四联拼版，不许改成一格一张**。理由：四格版式是等大的 2×2，拼版按中线对切正好得到四块等大图，与版式完全吻合，不缩放、比例一致；一格一张是 33 张，成本翻 3.7 倍。
+- 拼版出问题（框线、白边、串场）时，**先改提示词或修 `fix_frames.py` 判据**，不轻易退回单格。只有某**一格**确实画砸才单独补 1 张，整页或整册退回模式 A 必须事先征得用户同意。
+- `seedream_5.5` 的 `resolution` 只接受 1.5K／2K／3K，**没有 1K**，别传。
+- 不支持的比例会被服务端静默改掉（例：`1:2` → `1:1`）。要竖版用 2:3，不要用 1:2；上下两格的 1:2 拼版在即梦上行不通。
+
+### 二、画布复用规则
+
+```bash
+dreamina-canvas canvas ls --non-interactive --format table   # 先看有没有同名画布
+dreamina-canvas canvas current                                # 看当前画布
+dreamina-canvas canvas create "<诗人> · 四格科普长图"          # 没有同名才建，**不加 --use**
+```
+
+- 画布名固定为 `<诗人> · 四格科普长图`。已有同名画布就复用，不新建。
+- 建画布**不要加 `--use`**，免得把用户当前在用的画布切走；后续所有写操作显式传 `--project-id`。
+- 同一套的节点都在同一画布内，按页纵向排布：`p1` 到 `pN` 依次 `--x 0 --y 0/360/720/...`，封面 `--x 560 --y 0`。
+
+### 三、写提示词与空占位（核心动作）
+
+```bash
+dreamina-canvas node create image \
+  --mode t2i --model seedream_5.5 --ratio 3:2 --resolution 1.5K \
+  --prompt "<整段提示词>" --title "林逋 p1 拼版" \
+  --x 0 --y 0 --project-id <PID> --non-interactive --format json
+```
+
+- **不带 `--run`**，节点状态就是 `empty`，一分积分都不扣。这是唯一正确的写法。
+- 写完用 `dreamina-canvas node ls --project-id <PID> --format table` 核对：节点数应等于「正文页数 + 1 封面」，状态全为 `empty`。
+- 提示词太长、shell 引号易出错时，先把提示词写成 `build/<slug>/comic/prompts_sheet/pN.txt`，再用 `--prompt "$(cat 文件)"`。
+
+### 四、审批闸门（硬规则）
+
+**写完节点必须停下来报告，不许顺手 `--run`。**
+
+报告内容固定四项：
+1. 画布链接（`webUrl`）
+2. 节点清单：每页一行，标明比例、分辨率、对应内容
+3. **预算**：张数 × 5 积分 = 总额
+4. 建议的点击顺序
+
+- **超过 2 张图一律先报审批**；用户没明确批准，不得调用任何带 `--run` 的命令。
+- 用户说「生成」才算批准。**「先做吧」「开始」不等于批准出图**，除非他明确说了「生成」「出图」「点吧」。
+- 用户手动点生成后，会主动通知。**在此之前不要反复查节点状态、不要催。**
+- 用户通知完成后：`node ls --status success` → `resource download` → 切片 → 裁框 → 合成。
+
+### 五、出图后的收口
+
+```bash
+dreamina-canvas node ls --project-id <PID> --status success --format table
+dreamina-canvas resource download <resource-id> -o build/<slug>/comic/raw/p1.png --non-interactive
+.venv/bin/python -m scripts.slice_sheet build/<slug>/comic/raw/p1.png --page p1 --out build/<slug>/comic/panels
+.venv/bin/python scripts/fix_frames.py build/<slug>/comic/panels/p1_*.png
+```
+
+- `slice_sheet.py` 会抹平台水印并补边；`fix_frames.py` 有「暗线框」与「内容边界」两套判据，浅色画面靠后者兜底（见 `references/comic-guide.md` 第十节）。
+- 单格重出（只补 `pN_M.png`）时，即梦出的是完整 3:2 图，需 `resize((768,512))` → `_pad_for_trim` 补边，与切片格几何一致。
+
 ## 不要
 
 - 不自动发布公众号，不自动提交 git。
+- **不自动生成图片**：只写提示词节点并停在审批，见「即梦出图规范」第四节。
 - 不把密钥写进仓库或输出。
 - 不用影视、游戏、AI 图作史料；不把后人评语讲成本人事实。
 - 不为凑格数编造事件或拆碎同一件事。

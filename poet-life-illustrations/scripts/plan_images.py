@@ -1,8 +1,8 @@
 """出图预算表 + 拼版 prompt 的场景素材。
 
 用法：
-    python3 -m scripts.plan_images build/<slug>/comic/pages.yaml
-    python3 -m scripts.plan_images <pages.yaml> --emit /tmp/sheets.md
+    .venv/bin/python -m scripts.plan_images build/<slug>/comic/pages.yaml
+    .venv/bin/python -m scripts.plan_images <pages.yaml> --emit /tmp/sheets.md
 
 只做统计与文本拼装，不生成图片、不改数据。输出：
 1. 两种出图模式的张数对比（单格 / 拼版）；

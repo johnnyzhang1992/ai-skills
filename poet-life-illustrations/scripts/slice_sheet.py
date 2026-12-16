@@ -1,7 +1,7 @@
 """把一张 2×2 四格拼版图切成 4 张 panel 插画。
 
 用法：
-    python3 -m scripts.slice_sheet <拼版图.png> --page p8 \
+    .venv/bin/python -m scripts.slice_sheet <拼版图.png> --page p8 \
         --out build/<slug>/comic/panels
 
 出图模式 B（一页一张拼版图）专用。做三件事：
@@ -22,31 +22,42 @@ from PIL import Image, ImageFilter
 
 TRIM_RIGHT = 0.070
 TRIM_BOTTOM = 0.090
-WM_W = 0.24  # 右下角处理区占该格宽 / 高的比例（水印约 13% × 6%，留余量）
+WM_W = 0.20  # 外圈处理区宽度占比（水印本体约 13% × 11%）
 WM_H = 0.15
+KB_W = 0.14  # 水印本体宽度占比（含余量）
+KB_H = 0.12  # 水印本体高度占比（含余量）
 PAPER = (251, 247, 239)
 
 
 def _erase_watermark(tile: Image.Image) -> Image.Image:
     """把右下角平台水印糊掉并淡出到米白纸底。
 
-    不复制任何邻近像素 —— 试过取左侧/上方块，会把圆形 logo 或人物衣袍一起
-    带进来，留下比水印更显眼的色块。也试过纯渐隐，白字仍留淡影。
-    先高斯模糊抹掉笔画，再叠一层渐隐到纸底，与卡片圆角、底部渐变同一套语言。
+    2026-12-10 修改：旧版对整块 24%×15% 区域叠渐隐蒙版，在画框内会显出
+    一块边界很直的浅色矩形（张炎册水田那格尤其明显，像贴了张纸）。改为
+    双重处理：①水印本体那一小块（KB_W×KB_H，贴着右下角）重度模糊后仍
+    渐隐到纸色；②其外侧一圈只做轻度模糊，不渐隐纸色。这样抹得干净，
+    又不会在画面里划出一块矩形。
     """
     w, h = tile.size
     bw, bh = int(w * WM_W), int(h * WM_H)
     if bw < 4 or bh < 4:
         return tile
-    box = (w - bw, h - bh, w, h)
-    region = tile.crop(box).filter(ImageFilter.GaussianBlur(14))
-    mask = Image.new("L", (bw, bh), 0)
+    # ①外圈：轻模糊，保持画面色调
+    outer = (w - bw, h - bh, w, h)
+    tile.paste(tile.crop(outer).filter(ImageFilter.GaussianBlur(10)), outer)
+    # ②内圈：水印本体，模糊后渐隐到纸底
+    kw, kh = int(w * KB_W), int(h * KB_H)
+    if kw < 4 or kh < 4:
+        return tile
+    box = (w - kw, h - kh, w, h)
+    region = tile.crop(box).filter(ImageFilter.GaussianBlur(16))
+    mask = Image.new("L", (kw, kh), 0)
     px = mask.load()
-    for y in range(bh):
-        for x in range(bw):
-            t = ((x / bw) + (y / bh)) / 2
-            px[x, y] = int(225 * min(1.0, max(0.0, (t - 0.02) / 0.62)) ** 0.9)
-    region.paste(Image.new("RGB", (bw, bh), PAPER), (0, 0), mask)
+    for y in range(kh):
+        for x in range(kw):
+            t = ((x / kw) + (y / kh)) / 2
+            px[x, y] = int(235 * min(1.0, max(0.0, (t - 0.05) / 0.55)) ** 0.9)
+    region.paste(Image.new("RGB", (kw, kh), PAPER), (0, 0), mask)
     tile.paste(region, box)
     return tile
 

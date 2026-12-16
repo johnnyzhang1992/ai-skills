@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+examples/*/images/
+examples/*/prompts/
+examples/*/article.md
+examples/*/preview.html
+examples/*/wechat.html
+examples/*/qc-report.md
+examples/*/face-contact-sheet.png

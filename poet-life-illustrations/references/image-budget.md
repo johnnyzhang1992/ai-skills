@@ -17,7 +17,7 @@
 `plan_images.py` 可以直接算任何一套的预算：
 
 ```bash
-python3 -m scripts.plan_images build/da-li-shi-cai-zi/comic/pages.yaml
+.venv/bin/python -m scripts.plan_images build/da-li-shi-cai-zi/comic/pages.yaml
 # 页数 10（四格页 10 / 清单页 0），四格共 40 格
 #   模式 A 单格出图：40 格 + 1 封面 = 41 张
 #   模式 B 拼版出图：10 页 + 1 封面 = 11 张  （省 30 张，-73%）
@@ -38,7 +38,7 @@ python3 -m scripts.plan_images build/da-li-shi-cai-zi/comic/pages.yaml
 ### 1. 出图前算预算、拿场景段
 
 ```bash
-python3 -m scripts.plan_images build/<slug>/comic/pages.yaml --emit /tmp/sheets.md
+.venv/bin/python -m scripts.plan_images build/<slug>/comic/pages.yaml --emit /tmp/sheets.md
 ```
 
 `--emit` 按「左上 / 右上 / 左下 / 右下」排好每页四段 `scene`，直接贴进拼版 prompt。脚本会标出高风险格（静物／空纸／女性／少年／群像）和「同页 ≥3 格都是室内案前」的串场预警。**被标串场的那一页回退模式 A**，其余页用 B，混用完全可以——合成器只认 `pN_M.png` 文件名，不关心图是怎么来的。
@@ -69,7 +69,7 @@ python3 -m scripts.plan_images build/<slug>/comic/pages.yaml --emit /tmp/sheets.
 ### 3. 切片（不改合成脚本）
 
 ```bash
-python3 -m scripts.slice_sheet <拼版图.png> --page p8 \
+.venv/bin/python -m scripts.slice_sheet <拼版图.png> --page p8 \
     --out build/<slug>/comic/panels
 ```
 

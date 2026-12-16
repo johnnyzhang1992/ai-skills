@@ -2,17 +2,17 @@
 
 这份文档用来在**另一个 agent / 会话**里验证 `poet-life-illustrations` 的技能功能是否完好。全部用例只跑本地脚本，**不生图、不联网、不改动交付稿**。命令都已在 2026-11-09 逐条跑通。
 
-前提：技能目录可访问，`python3` 能 `import yaml, PIL`（`pip install PyYAML Pillow`），或者用你自建的 venv 里的解释器，下文命令里的 `python3` 换成它即可。所有输出写 `/tmp`，不碰 `build/` 里的成稿。
+前提：技能目录可访问，`.venv` 已装好。所有输出写 `/tmp`，不碰 `build/` 里的成稿。
 
 ```bash
-export SK=~/.workbuddy/skills/poet-life-illustrations
+export SK=/Users/johnnyzhang/.workbuddy/skills/poet-life-illustrations
 cd "$SK"
 ```
 
 ## T0 · 环境自检
 
 ```bash
-python3 -c "import sys,PIL,yaml; print(sys.version.split()[0], 'Pillow', PIL.__version__, 'PyYAML', yaml.__version__)"
+.venv/bin/python -c "import sys,PIL,yaml; print(sys.version.split()[0], 'Pillow', PIL.__version__, 'PyYAML', yaml.__version__)"
 for f in "/System/Library/Fonts/Hiragino Sans GB.ttc" "/System/Library/Fonts/Supplemental/Songti.ttc"; do [ -f "$f" ] && echo "OK $f" || echo "MISS $f"; done
 ```
 
@@ -21,7 +21,7 @@ for f in "/System/Library/Fonts/Hiragino Sans GB.ttc" "/System/Library/Fonts/Sup
 ## T1 · 文案门禁
 
 ```bash
-python3 -m scripts.compose_comic examples/da-li-shi-cai-zi-comic/pages.yaml --check
+.venv/bin/python -m scripts.compose_comic examples/da-li-shi-cai-zi-comic/pages.yaml --check
 echo "exit=$?"
 ```
 
@@ -31,7 +31,7 @@ echo "exit=$?"
 
 ```bash
 for f in examples/*/pages.yaml; do
-  out=$(python3 -m scripts.compose_comic "$f" --check 2>&1); code=$?
+  out=$(.venv/bin/python -m scripts.compose_comic "$f" --check 2>&1); code=$?
   printf "%-28s exit=%-2s %s\n" "$(basename $(dirname "$f"))" "$code" "$(echo "$out" | tail -1)"
 done
 ```
@@ -44,8 +44,8 @@ done
 
 ```bash
 mkdir -p /tmp/pli-smoke /tmp/pli-real /tmp/pli-compat
-python3 -m scripts.compose_comic examples/da-li-shi-cai-zi-comic/pages.yaml --pages p8 --out /tmp/pli-smoke
-python3 -c "from PIL import Image; print(Image.open('/tmp/pli-smoke/08_p8.png').size)"
+.venv/bin/python -m scripts.compose_comic examples/da-li-shi-cai-zi-comic/pages.yaml --pages p8 --out /tmp/pli-smoke
+.venv/bin/python -c "from PIL import Image; print(Image.open('/tmp/pli-smoke/08_p8.png').size)"
 ```
 
 预期：`/tmp/pli-smoke/08_p8.png  插画缺 4`，尺寸 `(1080, 1440)`。`examples/` 下没有 `panels/`，灰块是**预期行为**，不是失败。
@@ -65,7 +65,7 @@ python3 -c "from PIL import Image; print(Image.open('/tmp/pli-smoke/08_p8.png').
 ## T4 · 代表作清单页（2 栏 / 3 栏）
 
 ```bash
-python3 -m scripts.compose_comic examples/zhang-ji-wang-jian-comic/pages.yaml --pages p9 --out /tmp/pli-smoke
+.venv/bin/python -m scripts.compose_comic examples/zhang-ji-wang-jian-comic/pages.yaml --pages p9 --out /tmp/pli-smoke
 ```
 
 预期输出 `09_p9.png  插画缺 4`。打开看：两栏「孟郊 · 寒」9 条／「贾岛 · 瘦」9 条等高、底部对齐，栏标与右侧体裁小注不重叠，每条名句一行内且以句号结尾。三栏样例看 `examples/he-zhizhang-comic/pages.yaml` 的 p9（6/6/6）。
@@ -76,7 +76,7 @@ python3 -m scripts.compose_comic examples/zhang-ji-wang-jian-comic/pages.yaml --
 
 ```bash
 for s in dai-shu-lun gu-kuang liu-chang-qing li-yi; do
-  python3 -m scripts.compose_comic examples/${s}-comic/pages.yaml --check | tail -4
+  .venv/bin/python -m scripts.compose_comic examples/${s}-comic/pages.yaml --check | tail -4
 done
 ```
 
@@ -86,7 +86,7 @@ done
 
 ```bash
 P="$SK/build/da-li-shi-cai-zi/comic/panels"
-python3 -m scripts.compose_comic build/da-li-shi-cai-zi/comic/pages.yaml \
+.venv/bin/python -m scripts.compose_comic build/da-li-shi-cai-zi/comic/pages.yaml \
   --pages p8 --out /tmp/pli-real --panels "$P"
 A=$(md5 -q /tmp/pli-real/08_p8.png); B=$(md5 -q build/da-li-shi-cai-zi/comic/08_p8.png)
 echo "$A / $B"; [ "$A" = "$B" ] && echo "PASS 回归一致" || echo "FAIL 输出与交付稿不一致"
@@ -98,9 +98,9 @@ echo "$A / $B"; [ "$A" = "$B" ] && echo "PASS 回归一致" || echo "FAIL 输出
 
 ```bash
 P="$SK/build/da-li-shi-cai-zi/comic/panels"
-python3 -m scripts.compose_comic build/da-li-shi-cai-zi/comic/pages.yaml \
+.venv/bin/python -m scripts.compose_comic build/da-li-shi-cai-zi/comic/pages.yaml \
   --cover --out /tmp/pli-real --panels "$P"
-python3 -c "from PIL import Image; print('cover', Image.open('/tmp/pli-real/00_cover.png').size)"
+.venv/bin/python -c "from PIL import Image; print('cover', Image.open('/tmp/pli-real/00_cover.png').size)"
 ```
 
 预期：`cover: /tmp/pli-real/00_cover.png`、尺寸 `(1080, 1440)`，标题／副题／底部四个标签完整。
@@ -111,7 +111,7 @@ python3 -c "from PIL import Image; print('cover', Image.open('/tmp/pli-real/00_c
 
 ```bash
 P="$SK/build/da-li-shi-cai-zi/comic/panels"
-python3 -m scripts.qc_grid "$P" --cols 4 --thumb 240 --out /tmp/pli-smoke/qc-grid.png
+.venv/bin/python -m scripts.qc_grid "$P" --cols 4 --thumb 240 --out /tmp/pli-smoke/qc-grid.png
 ```
 
 预期输出 `960×3200 共 40 张`，编号按 `01.1 … 10.4` 自然序（`p10` 不排在 `p2` 前），`cover.png` 被排除。
@@ -120,7 +120,7 @@ python3 -m scripts.qc_grid "$P" --cols 4 --thumb 240 --out /tmp/pli-smoke/qc-gri
 
 ```bash
 Q="$SK/build/zhang-ji-wang-jian/comic/panels"
-python3 -m scripts.compose_comic build/zhang-ji-wang-jian/comic/pages.yaml \
+.venv/bin/python -m scripts.compose_comic build/zhang-ji-wang-jian/comic/pages.yaml \
   --pages p1 --out /tmp/pli-compat --panels "$Q" >/dev/null 2>&1
 C=$(md5 -q /tmp/pli-compat/01_p1.png); D=$(md5 -q build/zhang-ji-wang-jian/comic/01_p1.png)
 echo "$C / $D"; [ "$C" = "$D" ] && echo "PASS 旧套渲染不变" || echo "FAIL 旧套被改动"
@@ -134,18 +134,18 @@ echo "$C / $D"; [ "$C" = "$D" ] && echo "PASS 旧套渲染不变" || echo "FAIL 
 
 ```bash
 # T9a 预算表
-python3 -m scripts.plan_images examples/da-li-shi-cai-zi-comic/pages.yaml | head -4
+.venv/bin/python -m scripts.plan_images examples/da-li-shi-cai-zi-comic/pages.yaml | head -4
 
 # T9b 造夹具并切片
-python3 -c "
+.venv/bin/python -c "
 from PIL import Image, ImageDraw
 im=Image.new('RGB',(1536,1024),'white'); d=ImageDraw.Draw(im)
 for (x,y,c) in [(0,0,(210,90,80)),(768,0,(80,140,200)),(0,512,(90,160,110)),(768,512,(220,190,90))]:
     d.rectangle((x,y,x+767,y+511),fill=c)
 im.save('/tmp/pli-smoke/fake-sheet.png')
 "
-python3 -m scripts.slice_sheet /tmp/pli-smoke/fake-sheet.png --page pT --out /tmp/pli-smoke/sliced
-python3 -c "
+.venv/bin/python -m scripts.slice_sheet /tmp/pli-smoke/fake-sheet.png --page pT --out /tmp/pli-smoke/sliced
+.venv/bin/python -c "
 from PIL import Image
 for i in range(1,5):
     im=Image.open(f'/tmp/pli-smoke/sliced/pT_{i}.png'); print(f'pT_{i}', im.size, im.getpixel((10,10)))
@@ -157,8 +157,8 @@ for i in range(1,5):
 端到端（可选，需要一张真实拼版图）：
 
 ```bash
-python3 -m scripts.slice_sheet <拼版图.png> --page p8 --out /tmp/pli-slice/panels
-python3 -m scripts.compose_comic build/da-li-shi-cai-zi/comic/pages.yaml \
+.venv/bin/python -m scripts.slice_sheet <拼版图.png> --page p8 --out /tmp/pli-slice/panels
+.venv/bin/python -m scripts.compose_comic build/da-li-shi-cai-zi/comic/pages.yaml \
   --pages p8 --out /tmp/pli-slice --panels /tmp/pli-slice/panels
 ```
 
@@ -181,7 +181,7 @@ python3 -m scripts.compose_comic build/da-li-shi-cai-zi/comic/pages.yaml \
 
 ## 可直接贴给其它 agent 的测试提示词
 
-> 你是测试 agent。技能在 `~/.workbuddy/skills/poet-life-illustrations`，先读 `SKILL.md` 和 `TESTING.md`。
+> 你是测试 agent。技能在 `/Users/johnnyzhang/.workbuddy/skills/poet-life-illustrations`，先读 `SKILL.md` 和 `TESTING.md`。
 >
 > 按 TESTING.md 的 T0–T9 逐条执行，**不要生成任何插画、不要联网、不要修改 `scripts/` 下任何代码、不要覆盖 `build/` 里的交付稿**（所有输出用 `--out /tmp/...`）。T3、T4 需要打开图片目视确认版式，其余用命令输出与 md5 判定；T9 用纯色夹具，不要调 ImageGen。
 >
@@ -207,7 +207,7 @@ python3 -m scripts.compose_comic build/da-li-shi-cai-zi/comic/pages.yaml \
 - 脚本**不**生成插画、**不**裁封面、**不**在画面里写中文、**不**自动发布。
 - `--check` 只查排字，不校验史实、不检查引文是否准确。
 - 史实考据、生卒异说、笔记传闻的可信度全在 `sources.md`，由人（或主 agent）负责。
-- 非 macOS 环境需自备中文字体并改常量；运行依赖只有 `PyYAML>=6` 与 `Pillow>=10`。
+- 非 macOS 环境需自备中文字体并改常量；`.venv` 依赖只有 `PyYAML>=6` 与 `Pillow>=10`。
 
 ## 当前基线（2026-11-20）
 
