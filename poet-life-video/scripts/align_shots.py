@@ -20,12 +20,17 @@ ap = argparse.ArgumentParser()
 ap.add_argument("audio")
 ap.add_argument("--map", default="narr_map.json")
 ap.add_argument("--out", default="narr_shots.json")
-ap.add_argument("--d", type=float, default=0.18)
+ap.add_argument("--d", type=float, default=0.18,
+                help="最短静音时长。TTS 的句间换气常只有 0.06–0.10 s，"
+                     "默认 0.18 会漏掉，导致该处无候选可吸附、切点被推到 2–3 秒外")
+ap.add_argument("--noise", type=float, default=-33.0,
+                help="静音判定阈值 dB。成片 mean 归一到 −15 后，"
+                     "−33dB 太严（要掉 18dB 才算静音），−28dB 更合适")
 A = ap.parse_args()
 
 mp = json.load(open(A.map, encoding="utf-8"))
 out = subprocess.run(["ffmpeg", "-hide_banner", "-i", A.audio, "-af",
-                      f"silencedetect=noise=-33dB:d={A.d}", "-f", "null", "-"],
+                      f"silencedetect=noise={A.noise}dB:d={A.d}", "-f", "null", "-"],
                      capture_output=True, text=True).stderr
 s0 = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", out)]
 s1 = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", out)]
@@ -41,12 +46,18 @@ if dur - prev > 0.20:
 N = len(speech)
 
 # 按镜聚合
+# ⚠ 不能数 len(text)：标点处 TTS 插停顿，比一个字更费时间，
+#   把「，」「。」当字算会让 rate 系统性偏快（实测 0.273 vs 真值 0.305，
+#   累计漂 1.2 s），再叠加「只准往后走」的单调吸附，一处偏晚就连锁到后面全错。
+PUNCT = "，。？、；：「」《》（）·— \n"
+def nchars(t):
+    return sum(1 for c in t if c not in PUNCT)
 order, chars = [], {}
 for m in mp:
     if m["shot"] not in chars:
         order.append(m["shot"])
         chars[m["shot"]] = 0
-    chars[m["shot"]] += len(m["text"])
+    chars[m["shot"]] += nchars(m["text"])
 S = len(order)
 total = sum(chars.values())
 rate = dur / total
