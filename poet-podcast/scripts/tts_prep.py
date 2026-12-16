@@ -180,7 +180,7 @@ def main():
         print(f"  ✓ 在 {a.model} 上限 {lim} 之内")
     R = rate_for(real)
     print(f"  时长估算 {real*R/60:.1f} 分钟（{R} 秒/字，实测口径，不含段间留白）")
-    print("  ⚠ 生成后务必实测：measure_audio.py，看每字是否 0.28–0.36、mean 是否 −15")
+    print("  ⚠ 生成后务必实测：measure_audio.py，看每字是否 0.22–0.28（原始）、mean 是否 −15")
 
 
 if __name__ == '__main__':
