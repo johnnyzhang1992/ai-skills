@@ -152,3 +152,41 @@ iMovie 自带音效库（macOS 装了就有，513 条、14 类、288 MB，**0 �
 
 **全用句号断开每句**——用逗号连读时模型会把末句当尾音带过去
 （实测末两句 0.14 秒/字，根本读不清）。要放慢靠断句让模型自己拉开，别硬压倍速（低于 0.7 开始变形）。
+
+## 各模型 prompt 长度上限（2026-12-16 `model ls --type audio` 实测）
+
+**上限是按「场景」分的，不是按模型**——这点反直觉，且有个会直接坑到你的不对称。
+
+| 模型 | 场景 | prompt 上限 | 报价 | 必填 |
+|---|---|---|---|---|
+| `legacy_tts`（Seed TTS） | — | **300** | 2 | `voice-id` `prompt` |
+| `seedtts3` | — | **10000** | 2 | `voice-id` `prompt` |
+| `minimax_speech_2.6_hd` / `.2.6_turbo` / `.2.8_hd` / `.2.8_turbo` | — | **10000** | 2 | `voice-id` `prompt` |
+| `seed_audio_v1` | `text-reading` | **3000** | 12 | `scenario` `voice-id` `prompt` |
+| `seed_audio_v1` | `omni-dubbing` | **3000** | 12 | `scenario` `prompt` |
+| **`seed_audio_v1_5`** | **`text-reading`** | **⚠ 300** | 72 | `scenario` `voice-id` `prompt` |
+| `seed_audio_v1_5` | `omni-dubbing` | 10000 | 72 | `scenario` `prompt` |
+| `seed_music_1.0` | music | 4000 | 6 分/30s | `prompt` `duration` |
+
+### ⚠ 升级到 v1_5，朗读档反而从 3000 掉到 300
+
+`seed_audio_v1_5` 的 `text-reading` 只让写 **300 字**——比上一代 `seed_audio_v1`（3000）
+少一个数量级，还贵 6 倍（72 分）。而它的 `omni-dubbing` 反而是 10000。
+**两档限制完全不对称，别以为新版更宽松。**
+
+### `maxLength` 量的是含标点的原始字符串
+
+人物生平/长词的整段念白常在 400–600 字（李白 496），于是：
+
+- **`legacy_tts` 和 `seed_audio_v1_5` text-reading 直接不可用**（300 上限）
+- 能一次整段生成的只有：`seedtts3`（10000／2 分）、`minimax_*`（10000／2 分）、
+  `seed_audio_v1`（3000／12 分）
+
+**拆段生成再拼接会丢跨句的语调连贯**——句间节奏全靠后期拼，听感会断。
+所以选模型先看长度，再看音色。
+
+### 查法（别凭记忆）
+
+```bash
+dreamina-canvas model ls --type audio --format json   # 逐 mode 读 flags 里的 maxLength
+```

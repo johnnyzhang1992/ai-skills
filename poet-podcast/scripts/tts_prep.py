@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""播客稿 → 送 TTS 文本。屏幕字不动，只改送稿那一份。
+
+  python3 tts_prep.py 播客稿.md [--model seedtts3]
+
+产出：
+  播客稿-tts.txt    送稿文本
+  播客稿-对照.md    改了什么、为什么
+并在 stdout 报长度是否超模型上限、时长估算。
+"""
+import argparse, os, re, sys
+
+# 年份读法：705 → 七百零五（TTS 读裸数字不稳定）
+CN = '零一二三四五六七八九'
+
+
+def cn_year(y):
+    s = str(y)
+    if len(s) != 3:
+        return s
+    h, t, o = (int(c) for c in s)
+    out = f'{CN[h]}百'
+    if t == 0 and o == 0:
+        return out + '整'
+    if t == 0:
+        return out + '零' + CN[o]
+    out += CN[t] + '十'
+    return out + ('' if o == 0 else CN[o])
+
+
+def cn_age(m):
+    a = int(m.group(1))
+    if a < 10:
+        return CN[a] + '岁'
+    if a == 10:
+        return '十岁'
+    if a < 20:
+        return '十' + CN[a - 10] + '岁'
+    t, r = divmod(a, 10)
+    return CN[t] + '十' + ('' if r == 0 else CN[r]) + '岁'
+
+
+# 多音字／生僻字：画面与发布文案用原字，送稿用同音字
+POLY = [
+    ('将进酒', '枪进酒', '「将」此处读 qiāng，易读 jiāng'),
+    ('赐金放还', '赐金放环', '「还」此处读 huán，易读 hái'),
+    ('万重山', '万崇山', '「重」此处读 chóng，易读 zhòng'),
+    ('诗人传', '诗人撰', '「传」此处读 zhuàn，易读 chuán'),
+    ('谪仙人', '哲仙人', '「谪」生僻'),
+    ('许圉师', '许宇师', '「圉」生僻'),
+    ('颍阳', '影阳', '「颍」生僻'),
+    ('长流夜郎', '常流夜郎', '「长」此处读 cháng，易读 zhǎng'),
+    ('天台', '天胎', '「台」此处读 tāi'),
+]
+
+LIMIT = {  # 模型 → prompt 上限（2026-12-16 model ls 实测）
+    'seedtts3': 10000, 'minimax_speech_2.8_hd': 10000, 'minimax_speech_2.6_hd': 10000,
+    'seed_audio_v1': 3000, 'seed_audio_v1_5': 300, 'legacy_tts': 300,
+}
+RATE = 0.32  # seedtts3＋雄厚配音，套 atempo=0.85 后实测
+
+
+def strip_md(t):
+    t = re.sub(r'^#{1,6}\s*', '', t, flags=re.M)
+    t = re.sub(r'\*\*|__|`', '', t)
+    t = re.sub(r'^[-*]\s+', '', t, flags=re.M)
+    t = re.sub(r'^>\s?', '', t, flags=re.M)
+    return t
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('src')
+    ap.add_argument('--model', default='seedtts3')
+    a = ap.parse_args()
+    raw = open(a.src, encoding='utf-8').read()
+    txt = strip_md(raw)
+    chg = []
+
+    # 1) 年份：4 位或 3 位数字后跟「年」
+    def year_sub(m):
+        y = m.group(1)
+        r = (f'公元{cn_year(int(y))}年' if len(y) == 3 else f'公元{y}年')
+        chg.append((m.group(0), r, '年份裸数字读法不稳'))
+        return r
+    txt = re.sub(r'\b(\d{3,4})\s*年', year_sub, txt)
+
+    # 2) 年龄
+    def age_sub(m):
+        r = cn_age(m)
+        chg.append((m.group(0), r, '数字年龄'))
+        return r
+    txt = re.sub(r'(\d{1,2})\s*岁', age_sub, txt)
+
+    # 3) 「N 位／首／句」等计数
+    def num_sub(m):
+        n = int(m.group(1))
+        if n <= 10:
+            w = CN[n]
+        elif n == 100:
+            w = '一百'
+        elif n < 100:
+            t, r = divmod(n, 10); w = CN[t] + '十' + ('' if r == 0 else CN[r])
+        else:
+            w = str(n)
+        chg.append((m.group(0), w + m.group(2), '计数数字'))
+        return w + m.group(2)
+    txt = re.sub(r'\b(\d{1,3})\s*(位|首|句|期|年|个)', num_sub, txt)
+
+    # 4) 多音字
+    for src, dst, why in POLY:
+        if src in txt:
+            n = txt.count(src)
+            txt = txt.replace(src, dst)
+            chg.append((f'{src}×{n}', f'{dst}×{n}', why))
+
+    # 5) 舞台提示 TTS 念不出来，删掉
+    for pat, why in [(r'（[^）]{0,12}）', '删括号舞台提示'), (r'\(停顿\)|\(笑\)', '删舞台提示')]:
+        hits = re.findall(pat, txt)
+        if hits:
+            txt = re.sub(pat, '', txt)
+            chg.append((str(hits[:4]), '(删)', why))
+
+    base = os.path.splitext(a.src)[0]
+    open(base + '-tts.txt', 'w', encoding='utf-8').write(txt)
+    real = sum(1 for c in txt if c not in '，。？、；：「」《》（）·— \n')
+    with open(base + '-对照.md', 'w', encoding='utf-8') as w:
+        w.write(f"# {os.path.basename(base)} TTS 替换对照\n\n")
+        w.write(f"稿面字符 {len(txt)} ｜ 实读 {real} 字 ｜ 估算 {real*RATE/60:.1f} 分钟\n\n")
+        w.write("| 原 | 送稿 | 原因 |\n|---|---|---|\n")
+        for x, y, z in chg:
+            w.write(f"| {x} | {y} | {z} |\n")
+
+    print(f"  ✓ {base}-tts.txt  {len(txt)} 字符（实读 {real} 字）")
+    print(f"  ✓ {base}-对照.md  {len(chg)} 处替换")
+    lim = LIMIT.get(a.model)
+    if lim is None:
+        print(f"  ⚠ 未知模型 {a.model}，上限请查：dreamina-canvas model ls --type audio")
+    elif len(txt) > lim:
+        ok = [m for m, v in LIMIT.items() if v >= len(txt)]
+        print(f"  ✗ 超 {a.model} 上限 {lim}（现 {len(txt)}）→ 可换：{ok or '需拆段'}")
+    else:
+        print(f"  ✓ 在 {a.model} 上限 {lim} 之内")
+    print(f"  时长估算 {real*RATE/60:.1f} 分钟（{RATE} 秒/字，不含段间留白）")
+    print("  ⚠ 生成后务必实测：measure_audio.py，看每字是否 0.28–0.36、mean 是否 −15")
+
+
+if __name__ == '__main__':
+    main()
