@@ -41,13 +41,16 @@ def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
         # 三条安全线取最严的：9:16 底部 UI ≤1536 ／ 3:4 裁切 ≤1427 ／ 左下时长角标 ≤1287
         parts = [x for x in re.split(r'[，、；]', line) if x.strip()]
         if len(parts) > 1:
-            # 对句拆两列，列距 23（字幕定稿值）；右列在前
+            # 对句拆两列，列距 23（字幕定稿值）；竖排从右往左读，第一句在右列。
+            # 封面诗句在**左下**（单列定稿 right=880 → x=120），不是右侧！
             n = max(len(x) for x in parts)
             # 末字墨迹高不是 size——楷体含下空，实测约 1.4×size
             top = 1287 - ((n - 1) * 88 + int(80 * 1.4))
             top = max(top, 200 + ts + 40)        # 别顶到标题
-            for i, x in enumerate(parts[:2]):
-                cols.append((x, 140 + i * 103, 80, 88, top))
+            # 竖排从右往左读：第一句必须在右列。整块左缘仍贴 x=120（单列定稿 right=880），
+            # 所以第二句占 right=880（最左），第一句占 right=777（它右边）。
+            for i, x in enumerate(reversed(parts[:2])):
+                cols.append((x, 880 - i * 103, 80, 88, top))
         else:
             cols.append((line, 880, 80, 88, 800))
     L = text_layer(cols, plate=plate, shadow_alpha=175, shadow_blur=7)   # 定稿值；加粗被退回过
