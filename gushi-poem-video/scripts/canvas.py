@@ -79,6 +79,7 @@ def main():
         nd, res = latest_resource(a.project, a.node)
         if not res: print('  无产物'); return
         if os.path.exists(a.out): os.remove(a.out)     # 目标已存在会报错
+        os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)   # 目录不存在会静默失败
         run(['resource', 'download', res[0]['resourceId'], '--project-id', a.project, '-o', a.out])
         ok = os.path.exists(a.out) and os.path.getsize(a.out) > 10000
         print(f"  {a.out} {'✓' if ok else '✗ 下载失败'}  {os.path.getsize(a.out)//1024 if ok else 0} KB"
