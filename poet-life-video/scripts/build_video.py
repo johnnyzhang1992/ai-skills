@@ -221,11 +221,16 @@ def render(story, tl, a):
               f"fade=t=out:st={tl['total'] + tail - 0.9:.3f}:d=0.9[out]")
 
     if a.narr_file:                   # 整段一条音轨：直接映射，不用 adelay/amix
+        # ⚠ 音轨索引 = 图像输入数 + 叠层输入数。--layers 会在图像之后继续追加 -i，
+        #   只按 nf 算会指到一个不存在的流（实测 24 图 + 20 层 → 音轨在 44，不是 24）。
+        aidx = nf + len(lay_filters)
         args += ["-i", a.narr_file]
         cmd0 = ["ffmpeg", "-y", "-loglevel", "error"] + args + [
             "-filter_complex", ";".join(fc), "-map", "[out]",
-            "-map", f"{nf}:a", "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
-            "-af", f"apad=pad_dur={getattr(a, 'tail', 0.0) or 0.0}",
+            "-map", f"{aidx}:a", "-c:a", "aac", "-b:a", "192k", "-ar", "44100",
+            # ⚠ pad 要按「视频总长 − 音轨长」算，不能只补 tail 那点。
+            #   否则尾屏（纪年卡、作品卡这类无念白的 hold 屏）会被 -shortest 整段切掉。
+            "-af", f"apad=whole_dur={tl['total'] + tail:.3f}",
             "-c:v", "libx264", "-crf", "20" if a.draft else "18",
             "-preset", "veryfast" if a.draft else "medium",
             "-pix_fmt", "yuv420p", "-r", str(fps), "-shortest",
