@@ -4,6 +4,17 @@
 
 <img src="docs/preview.jpg" width="100%">
 
+## 什么时候用 / 什么时候别用
+
+**用**：把**一位或一组诗人的一生**做成**一页一页的四格科普漫画**（1080×1440 位图）。
+**别用**：要可下滑的矢量长图（→ `poet-lifeline`）、要视频（→ `poet-life-video`）、
+要给**一首诗**配意境图（→ `gushi-poem-illustration`，那个有叙述视角/物质链条那套校验）。
+
+**要即梦**：插画由即梦出图，走「建节点 → 报预算 → 用户点生成」，**不自动跑**。
+**不用 ffmpeg**：成品是位图，没有视频环节。
+
+排字字体是 **Songti**，不是 Kaiti —— 别和诗词视频那两个串。
+
 ## 核心分工
 
 **AI 只画插画，中文一个字都不让模型写。**
@@ -14,7 +25,7 @@
 
 ```bash
 git clone https://github.com/johnnyzhang1992/ai-skills.git
-cp -r ai-skills/poet-life-illustrations ~/.workbuddy/skills/
+ln -sfn ~/ai-skills/poet-life-illustrations ~/.workbuddy/skills/poet-life-illustrations
 pip install PyYAML Pillow
 ```
 

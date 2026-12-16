@@ -6,11 +6,24 @@
 姊妹技能 `gushi-poem-illustration` 管「怎么把诗画对」，本技能管「怎么把图做成片」，
 并为视频场景重写了锚点规则、音频选型与字幕架构。
 
+## 什么时候用 / 什么时候别用
+
+**用**：已经有（或即将有）**一首诗**的一组配图，要推进到 1080×1920 竖屏成片 ——
+含 i2v、旁白、环境声、透明字幕层、封面、尾帧全文卡。
+**别用**：讲一个人的一生（→ `poet-life-video`）、只要静态图（→ `gushi-poem-illustration`）。
+
+**姊妹技能 `gushi-poem-illustration` 管「诗 → 图」**，本技能管「图 → 成片」，
+并为视频场景重写了锚点规则、音频选型与字幕架构。
+
+**要即梦**（图 / i2v / 旁白都扣分）＋ **重度依赖 ffmpeg**。
+排字字体 **Kaiti**（`Kaiti.ttc` index 3 = Kaiti SC Bold）——
+剪映没有这支字体，所以字幕必须走透明 PNG 叠层，不能交给剪映的文字工具。
+
 ## 装
 
 ```bash
 git clone git@github.com:johnnyzhang1992/ai-skills.git
-cp -r ai-skills/gushi-poem-video ~/.workbuddy/skills/
+ln -sfn ~/ai-skills/gushi-poem-video ~/.workbuddy/skills/gushi-poem-video
 ```
 
 需要 `ffmpeg`、`Pillow`，以及已登录的 `dreamina-canvas` CLI。

@@ -9,11 +9,22 @@
 
 产物不是"会动的明信片"（那是 `gushi-poem-illustration`），是**会动的信息图**。
 
+## 什么时候用 / 什么时候别用
+
+**用**：把**一位诗人的一生**做成 1080×1920 **竖屏解说视频**。
+**别用**：只要静态长图（→ `poet-lifeline` 或 `poet-life-illustrations`）、
+只要一首诗成片（→ `gushi-poem-video`，那个按句分镜、有环境声六层法）。
+
+**骨架复用 `poet-life-illustrations` 的内容层**，只解决「长图换成视频该砍掉什么」。
+
+**要即梦**（出图）＋ **重度依赖 ffmpeg**（叠化、ducking、响度、导出）。
+排字字体是 **Kaiti**。环境声取本机 Final Cut Pro 音效库，0 成本。
+
 ## 装
 
 ```bash
 git clone git@github.com:johnnyzhang1992/ai-skills.git
-cp -r ai-skills/poet-life-video ~/.workbuddy/skills/
+ln -sfn ~/ai-skills/poet-life-video ~/.workbuddy/skills/poet-life-video
 cd ~/.workbuddy/skills/poet-life-video
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```

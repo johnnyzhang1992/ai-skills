@@ -6,16 +6,72 @@
 
 ## 技能
 
-| 技能 | 做什么 | 来源 |
+六个技能，**先按对象分两家，再按产物分形态**：
+
+| | 讲**一个人**（诗人平生） | 讲**一首诗**（单篇作品） |
 |---|---|---|
-| [poet-lifeline](poet-lifeline/) | 把一位诗人的一生做成超长动态 SVG + 竖屏视频，每屏带作品系年 | 改造自 [z-life-trajectory](https://github.com/tjxj/z-skills) |
-| [poet-life-illustrations](poet-life-illustrations/) | 把一位或一组诗人做成分页的四格科普长图（1080×1440），Q 版水彩插画，中文全部由脚本排版 | 自研 |
-| [gushi-poem-illustration](gushi-poem-illustration/) | 给一首诗词配成套插画：按诗意选画风、写分镜脚本待确认、人物跨帧不变 | 自研 |
-| [poet-life-video](poet-life-video/) | 把一位诗人做成 1080×1920 竖屏解说视频：一张图装 1–2 格、信息层三段式（角标／右上竖排名句／底部叙述卡片）、整段念白按语音切点对齐 | 自研 |
+| **静态图** | `poet-lifeline`、`poet-life-illustrations` | `gushi-poem-illustration` |
+| **视频** | `poet-life-video` | `gushi-poem-video` |
+| **音频** | `poet-podcast` | — |
 
-前三个做的东西不一样；`poet-life-video` 是骨架，内容层复用 `poet-life-illustrations`，只解决“长图换成视频该砍掉什么”。`poet-lifeline` 是一张长图往下滑，全矢量、字随图缩放、能内联进公众号；`poet-life-illustrations` 是一页一页的四格漫画，插画由模型画、文字由 PIL 排，成品是位图；`gushi-poem-illustration` 是一首诗配四到八帧成套插画，四套画风按诗意选，一组图连成一条路。
+### 逐个说清
 
-前两个讲的是「怎么把一个人的一生排成图」，第三个讲的是「怎么把一首诗读对再画」。
+| 技能 | 做什么 | 产出 | 要即梦？ | 要 ffmpeg？ | 排字字体 |
+|---|---|---|---|---|---|
+| [poet-lifeline](poet-lifeline/) | 把一位诗人的一生做成**一张可下滑的长图** | HTML → 全矢量 SVG/PNG，字随图缩放，能内联公众号 | **不用** | 要（导出/录屏） | Songti + PingFang |
+| [poet-life-illustrations](poet-life-illustrations/) | 把一位/一组诗人做成**一页一页的四格科普漫画** | 1080×1440 位图（插画模型画，文字 PIL 排） | **要**（出插画） | **不用** | **Songti** |
+| [poet-life-video](poet-life-video/) | 把一位诗人做成**竖屏解说视频** | 1080×1920，一图 1–2 格，信息层三段式 | **要**（出图） | **重度** | **Kaiti** |
+| [gushi-poem-illustration](gushi-poem-illustration/) | 给**一首诗**配 4–8 帧成套插画 | 静态图组（四套画风按诗意选） | **要**（出图） | 要（抽帧/成片） | **Kaiti** |
+| [gushi-poem-video](gushi-poem-video/) | 把**一首诗**做成竖屏成片 | 1080×1920，20–30s，含旁白/字幕/封面/尾帧 | **要**（图 + i2v + 旁白） | **重度** | **Kaiti** |
+| [poet-podcast](poet-podcast/) | 把一位诗人做成**一期播客** | 稿件 + 念白音频 + 1400×1400 封面 | **要**（出念白/封面底图） | 要（量音频） | **Songti SC Black** |
+
+### 两条容易搞混的线
+
+**① 字体有两个阵营，不要跨阵营抄参数。**
+
+- **宋体**：`poet-lifeline`、`poet-life-illustrations`、`poet-podcast` —— 排版/图文类
+- **楷体**：`poet-life-video`、`gushi-poem-illustration`、`gushi-poem-video` —— 古风向影像类
+
+（2026-12-17 实际踩过：在 `gushi-poem-video` 里做封面，抄了 `poet-podcast` 的
+ Songti，造成「封面宋体、尾帧楷体」的割裂。）
+
+**② 名字里都有 illustration 的两个，不是一回事。**
+
+- `poet-life-illustrations`（复数）= 给**人**画**四格漫画**，有 `pages.yaml` 叙事约束
+- `gushi-poem-illustration`（单数）= 给**诗**画**意境配图**，有叙述视角/物质链条/空间动线那套校验
+
+### 共同铁律
+
+**凡是要扣即梦积分的操作，一律由用户在画布里点。** 技能只建节点（不带 `--run`）、
+报价、停下。旁白、图片、i2v 视频都一样——含糊的「可以」「好的」不算同意。
+
+### 依赖
+
+| | 必需 |
+|---|---|
+| 系统 | `ffmpeg`（除 `poet-life-illustrations` 外都要）、`dreamina-canvas` CLI（除 `poet-lifeline` 外都要） |
+| Python | Pillow、PyYAML；`poet-lifeline` 额外要 **playwright**（装完跑 `python3 -m playwright install chromium`） |
+| 字体 | macOS 自带：`Songti.ttc`、`Kaiti.ttc`（在 AssetsV2 里，index 3 = Kaiti SC Bold） |
+| 音效 | `poet-life-video` / `gushi-poem-video` 的环境声取本机 **Final Cut Pro 音效库**（0 成本） |
+
+> 只有 `poet-life-video` 自带 `.venv`，其他技能的脚本目前都借用它跑。
+> 这是历史遗留，不是设计——单独装某个技能时请自己建 venv。
+
+| 技能 | 来源 |
+|---|---|
+| `poet-lifeline` | 改造自 [z-life-trajectory](https://github.com/tjxj/z-skills) |
+| 其余五个 | 自研 |
+
+### 它们怎么配合
+
+- **`poet-life-video` 是骨架，内容层复用 `poet-life-illustrations`** ——
+  它只解决「一张长图换成视频该砍掉什么」，不重建叙事方法。
+- **`gushi-poem-video` 接在 `gushi-poem-illustration` 后面** ——
+  前者管「图 → 成片」（音频选型、字幕架构、封面尾帧、合成），
+  后者管「诗 → 图」（画风判断、叙述视角、出图纪律）。
+  两个技能的 SKILL.md 互相指认对方为姊妹技能。
+- **`poet-podcast` 产出的是音频**，与上面四个都不重叠；
+  但它的封面用 **Songti SC Black**，与诗词视频那两个的 Kaiti 不同，别串。
 
 ## 装
 

@@ -2,6 +2,20 @@
 
 输入一首诗词，产出一组成套的竖版插画：四帧、五帧或八帧，按词句切。四套画风可选，同一人物跨帧不变，一组图连成一条路，不是四张明信片。
 
+## 什么时候用 / 什么时候别用
+
+**用**：给**一首诗词**配 4–8 帧成套插画 —— 先读诗定叙述视角，按诗意选画风，
+写分镜脚本待确认，再走即梦出图。
+**别用**：讲**一个人的一生**（→ `poet-life-illustrations`，那是四格漫画 + `pages.yaml` 叙事约束）、
+要把图做成成片（→ `gushi-poem-video`）。
+
+**姊妹技能 `gushi-poem-video` 管「图 → 成片」**，本技能只管「诗 → 图」。
+
+**要即梦**（出图，i2i 挂风格锚点）；`ffmpeg` 只在抽参考视频帧和做成片时用。
+排字字体 **Kaiti**。
+
+⚠ 四个画风锚点在 `assets/`，**用之前必须先量 R−B／饱和／题材** —— 锚点会压过文字描述。
+
 ## 核心分工
 
 **判断放在出图之前。**
@@ -14,7 +28,7 @@
 
 ```bash
 git clone https://github.com/johnnyzhang1992/ai-skills.git
-cp -r ai-skills/gushi-poem-illustration ~/.workbuddy/skills/
+ln -sfn ~/ai-skills/gushi-poem-illustration ~/.workbuddy/skills/gushi-poem-illustration
 ```
 
 `github.com` 直连慢的话用 SSH（`git@github.com:johnnyzhang1992/ai-skills.git`）或下 zip 包。

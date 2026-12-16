@@ -4,6 +4,15 @@
 
 <img src="docs/preview.jpg" width="100%">
 
+## 什么时候用 / 什么时候别用
+
+**用**：要一张**能往下滑的长图**，全矢量、字随图缩放、可直接内联公众号。
+**别用**：要分页四格漫画（→ `poet-life-illustrations`）、要竖屏视频（→ `poet-life-video`）、
+要给**一首诗**配图（→ `gushi-poem-illustration`）。
+
+**不需要即梦** —— 六个技能里只有它完全不碰即梦：图是 HTML/SVG 渲染出来的，
+靠 **playwright** 截图，不生成插画。要 `ffmpeg` 只做导出/录屏。
+
 ## 来源
 
 本技能基于 **[z-life-trajectory](https://github.com/tjxj/z-skills)** 改造，原作者 [tjxj](https://github.com/tjxj/z-skills)，原仓库地址 https://github.com/tjxj/z-skills 。原技能做的是通用人物生平长图（企业家、运动员等），排版引擎、22 种内容块、图标库、公众号兼容检查、录屏脚本都来自原项目，这部分功劳不是我的。
@@ -14,7 +23,7 @@
 
 ```bash
 git clone https://github.com/johnnyzhang1992/ai-skills.git
-cp -r ai-skills/poet-lifeline ~/.workbuddy/skills/
+ln -sfn ~/ai-skills/poet-lifeline ~/.workbuddy/skills/poet-lifeline
 ```
 
 出图只要 Python 3，标准库够用，不必装依赖。想把逐屏截图、录视频也用起来，`pip install -r requirements.txt`；Homebrew 的 Python 遇到 externally-managed 报错时加 `--break-system-packages`，或者换一个虚拟环境。
