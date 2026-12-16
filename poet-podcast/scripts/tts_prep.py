@@ -138,6 +138,9 @@ def main():
         chg.append((m.group(0), r, '年份裸数字读法不稳'))
         return r
     txt = re.sub(r'\b(\d{3,4})\s*年', year_sub, txt)
+    # ⚠ 年份会被转成「公元七百六十八年」，转换后查不到——必须在稿面数。
+    # 规则：裸年份 ≤ 每三年一次。密度过高说明在念年表，不是讲故事。
+    nyear = len([c for c in chg if c[1].startswith('公元')])
 
     # 2) 年龄
     def age_sub(m):
@@ -186,6 +189,12 @@ def main():
             w.write(f"| {x} | {y} | {z} |\n")
 
     print(f"  ✓ {base}-tts.txt  {len(txt)} 字符（实读 {real} 字）")
+    if nyear:
+        dens = real / max(nyear, 1)
+        print(f"  稿面裸年份 {nyear} 处 / {real} 字 = 每 {dens:.0f} 字一次  "
+              f"{'✓' if dens >= 1100 else '⚠ 太密，像在念年表'}")
+    else:
+        print("  稿面裸年份 0 处 ✓")
     print(f"  ✓ {base}-对照.md  {len(chg)} 处替换")
     lim = LIMIT.get(a.model)
     if lim is None:
