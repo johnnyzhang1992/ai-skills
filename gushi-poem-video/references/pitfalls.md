@@ -80,3 +80,45 @@ rm -rf ~/.workbuddy/skills/<名> && ln -s ~/ai-skills/<名> ~/.workbuddy/skills/
 ① 脚本把 amb 的 `-i` 追加在 narr 之后、却按 amb 在 narr 之前的索引引用，导致 **amb 与 narr 实际互换**（上一版成片里旁白被当环境声压低、风声按旁白处理）。修法：amb 的 `ins += ['-i', a.amb]` 必须写在 narr 的 `-i` 循环之前。
 ② `amix=inputs=N:duration=first` 的第一路是视频段自带的静音音轨（只到最后一帧 F6 结束 20.35s），而总片长 23.35s（尾帧 PNG 时长更长）——音轨被截到 20.4s，尾帧段没声。改 `duration=longest` 再 `atrim=0:TOTAL`。以后每加一段 PNG 头/尾都要量 `ffprobe stream=duration` 核对音视频等长。
 ③ 封面（带字 PNG）和尾帧全文卡都是 **纯静止**，别塞进 zoompan；否则字被重采样发糊。只有六帧视频段带推拉。
+
+## 写临时分析脚本时的两个 Python 坑
+
+这两个坑不是技能代码的问题，是**临时量数据脚本**反复撞的（2026-12-16/17 各撞过三次）。
+
+### ① venv 里没有 numpy，也别去装它
+
+六个技能的脚本**一行 numpy 都没用**（`grep -rn 'numpy\|np\.' --include='*.py' ~/ai-skills` → 0 命中）。
+像素统计全靠 PIL 自己的批量接口：
+
+```python
+from PIL import Image, ImageStat
+st = ImageStat.Stat(im)           # 通道均值
+h  = im.convert('L').histogram()  # 直方图，算亮度/纯白占比/句界变化
+```
+
+这已经是 C 层运算，**不需要 numpy 也快得很**。往 `requirements.txt` 加 numpy
+是凭空多一个 30 MB 依赖还没人用。
+
+真需要逐像素矩阵（比如算两帧差异图），用 PIL 自带的：
+
+```python
+from PIL import ImageChops
+d = ImageChops.difference(a, b).convert('L')
+h = d.histogram()
+changed = sum(h[12:]) / (d.size[0] * d.size[1]) * 100   # 变化 >12 的像素占比
+```
+
+### ② Python 3.11 的 f-string 里不能含反斜杠
+
+正则几乎必带 `\d` `\s`，所以这个坑一写测量脚本就撞。**3.12 才放开**，当前 venv 是 3.11。
+
+```python
+# ✗ SyntaxError: f-string expression part cannot include a backslash
+print(f"  年份：{re.findall(r'\d{4}', t)}")
+
+# ✓ 把表达式挪出 f-string
+yrs = re.findall(r'\d{4}', t)
+print(f"  年份：{yrs}")
+```
+
+同理 `\n` 也不能直接写在花括号里，先 `nl = chr(10)` 或提前算好。
