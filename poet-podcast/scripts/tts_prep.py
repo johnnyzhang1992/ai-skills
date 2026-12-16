@@ -78,6 +78,17 @@ LIMIT = {  # 模型 → prompt 上限（2026-12-16 model ls 实测）
 #   420 字 → 0.259   274–281 字 → 0.271–0.275   3255 字 → 0.237
 # 播客稿都是 3000 字级，用 0.24；短稿另算。别再用 0.32——那是"套完 0.85 的短稿"值，
 # 拿它估播客会偏高近 40%（估 17.4 分，实测 12:52）。
+# ── 分词陷阱：字面连成一个高频词，但句法上应该切开 ──
+# TTS 分词器可能按高频词切，念出来就错了。能安全全局替换的放这里，
+# 其余只在报告里提示，因为改法要看上下文。
+SEG_FIX = [
+    ('翻译成人话', '换成大白话', '「成人」是高频词，易切成 翻译／成人／话'),
+    ('译成人生', '译成这一句', '同上，「成人」抢切'),
+]
+# 只放「切错会改变意思」的；切错但意思不变的别放，噪音警告等于没有警告
+SEG_WARN = ['研究生命', '但要是', '无研究生']
+
+
 def rate_for(nchar):
     if nchar >= 2000: return 0.245   # 李白 v4 实测 3265 字 → 13:21（0.95x）
     if nchar >= 800:  return 0.255
@@ -165,6 +176,13 @@ def main():
     txt = re.sub(r'\b(\d{1,3})\s*(位|首|句|期|年|个)', num_sub, txt)
 
     # 4) 多音字
+    for src, dst, why in SEG_FIX:
+        if src in txt:
+            txt = txt.replace(src, dst)
+            chg.append((src, dst, '分词陷阱：' + why))
+    for w in SEG_WARN:
+        if w in txt:
+            print(f"  △ 分词风险「{w}」—— 请人工判断是否改写")
     for src, dst, why in POLY:
         if src in txt:
             n = txt.count(src)
