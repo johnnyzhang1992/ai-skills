@@ -41,7 +41,8 @@ def main():
     ap.add_argument('--title'); ap.add_argument('--prompt-file'); ap.add_argument('--ref', action='append', default=[])
     ap.add_argument('--nodes'); ap.add_argument('--node'); ap.add_argument('--out')
     ap.add_argument('--duration', default='6'); ap.add_argument('--resolution', default='1.5K')
-    ap.add_argument('--model', default='seedream_5.5'); ap.add_argument('--vmodel', default='seedance_2.0_mini')
+    ap.add_argument('--model', default='high_aes_general_v50_flash',
+                    help='默认 Seedream 5.0 Flash（1.5K＝3 分）；5.5 是 4 分'); ap.add_argument('--vmodel', default='seedance_2.0_mini')
     ap.add_argument('--mode', default='i2i', help='i2i（挂参考图）或 t2i（裸奔，不传 --ref）')
     a = ap.parse_args()
 
