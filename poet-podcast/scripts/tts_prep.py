@@ -62,7 +62,7 @@ LIMIT = {  # 模型 → prompt 上限（2026-12-16 model ls 实测）
 # 播客稿都是 3000 字级，用 0.24；短稿另算。别再用 0.32——那是"套完 0.85 的短稿"值，
 # 拿它估播客会偏高近 40%（估 17.4 分，实测 12:52）。
 def rate_for(nchar):
-    if nchar >= 2000: return 0.240
+    if nchar >= 2000: return 0.245   # 李白 v4 实测 3265 字 → 13:21（0.95x）
     if nchar >= 800:  return 0.255
     return 0.275
 
