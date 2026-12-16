@@ -20,9 +20,50 @@
 ## 装
 
 ```bash
-git clone https://github.com/johnnyzhang1992/ai-skills.git
-cp -r ai-skills/poet-lifeline ai-skills/poet-life-illustrations ai-skills/gushi-poem-illustration ai-skills/poet-life-video ~/.workbuddy/skills/
+git clone git@github.com:johnnyzhang1992/ai-skills.git
+
+# 用软链，不要用 cp -r！
+for s in poet-lifeline poet-life-illustrations gushi-poem-illustration \
+         gushi-poem-video poet-life-video poet-podcast; do
+  ln -sfn ~/ai-skills/$s ~/.workbuddy/skills/$s
+done
 pip install PyYAML Pillow
+```
+
+### ⚠ 正本只有一个：这个 git 仓库
+
+三层目录的关系是：
+
+```
+~/.agents/skills/X   →   ~/.workbuddy/skills/X   →   ~/ai-skills/X（实体，唯一正本）
+   agent 加载器读这里        WorkBuddy 的库            改动都提交到这里
+```
+
+**绝不要在 `~/.workbuddy/skills/` 或 `~/.agents/skills/` 里直接改技能文件。**
+用 `cp -r` 部署会造出独立副本，两边各改各的，迟早分叉——
+本仓库就因此丢过三周的 `poet-life-illustrations` 内容
+（「即梦出图规范」整节 + 73 套案例只活在 `.workbuddy` 那份里，没进过版本控制）。
+
+**怎么判断有没有分叉：**
+
+```bash
+for n in ~/ai-skills/*/; do
+  m=$(basename "$n")
+  [ -L ~/.workbuddy/skills/$m ] && continue        # 软链=单一来源，安全
+  diff -rq "$n" ~/.workbuddy/skills/$m \
+    --exclude=.git --exclude=.venv --exclude=build \
+    --exclude=__pycache__ --exclude=.DS_Store >/dev/null 2>&1 \
+    || echo "⚠ $m 是两份实体，已分叉"
+done
+```
+
+**唯一不能转软链的：`poet-life-illustrations`** —— 它的 `.workbuddy` 副本里有约 3 GB
+`build/` 生成产物（`.gitignore` 挡着，不进 git），转软链会让这批产物从路径上消失。
+它靠仓库里的 `poet-life-illustrations/sync-workbuddy.sh` 对齐，**方向固定 git → workbuddy**：
+
+```bash
+~/ai-skills/poet-life-illustrations/sync-workbuddy.sh --check   # 看差异
+~/ai-skills/poet-life-illustrations/sync-workbuddy.sh           # git → workbuddy
 ```
 
 `github.com` 直连慢的话，用 SSH（`git@github.com:johnnyzhang1992/ai-skills.git`）或者下 zip 包。
