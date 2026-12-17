@@ -23,7 +23,7 @@ def darken(src, bright, sat=0.85, blur=1.2):
 
 def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
           title_size=108, bright=0.66, ink=False, line_top=None,
-          shadow_alpha=175, shadow_blur=7):
+          shadow_alpha=175, shadow_blur=7, stroke=0):
     """右上竖版：标题 108/116 右190 顶200；作者 62/68 右398 低56；诗句 80/88 左下。
 
     诗句含「，」时自动拆两列（对句），列距 23；并按字数反算 top，
@@ -63,7 +63,7 @@ def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
     if ink and (shadow_alpha, shadow_blur) == (175, 7):
         shadow_alpha = 150          # 墨字配白晕，150 够；再高白晕会吃掉雪面细节
     L = text_layer(cols, plate=plate, shadow_alpha=shadow_alpha,
-                   shadow_blur=shadow_blur, **kw)   # 默认 175/7 是定稿值；加粗被退回过
+                   shadow_blur=shadow_blur, stroke=stroke, **kw)   # 默认 175/7 定稿值；加粗被退回过
     res = Image.alpha_composite(base.convert('RGBA'), L).convert('RGB')
     res.save(out, quality=95)
     b = L.split()[3].getbbox()
@@ -121,6 +121,9 @@ if __name__ == '__main__':
                    help='描影不透明度。亮底白字要提到 255（配 --shadow-blur 3）')
     c.add_argument('--shadow-blur', type=int, default=7,
                    help='描影模糊半径。**亮底靠调小这个值，不是调大 alpha**——215/10 被退回过，糊')
+    c.add_argument('--stroke', type=float, default=0,
+                   help='贴合笔画的等宽描边（亮底白字推荐 4）。优先用它，别用 --plate：'
+                        'plate 是矩形，放大就是一块灰板，还会把日头/月亮压暗')
     c.add_argument('--line-top', type=int, help='诗句竖排起始 y。默认按末字贴 1287 安全线倒推；左下被主体占住时上移题到天空/山肩')
     f = sub.add_parser('full')
     f.add_argument('--src', required=True); f.add_argument('--title', required=True)
@@ -133,7 +136,7 @@ if __name__ == '__main__':
     if a.mode == 'cover':
         cover(a.src, a.title, a.author, a.line, a.out, a.plate, a.dynasty,
           title_size=a.title_size, bright=a.bright, ink=a.ink, line_top=a.line_top,
-          shadow_alpha=a.shadow_alpha, shadow_blur=a.shadow_blur)
+          shadow_alpha=a.shadow_alpha, shadow_blur=a.shadow_blur, stroke=a.stroke)
     else:
         rows = [(a.title, 96, 0), (a.author, 46, 64)] + [(t, 52, 104 if i == 0 else 0) for i, t in enumerate(a.lines)]
         hcenter(a.src, rows, a.out, ink=a.ink)

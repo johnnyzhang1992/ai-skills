@@ -36,6 +36,7 @@ FONT = find_font()
 
 
 def text_layer(lines, size=80, step=88, plate=0, shadow_alpha=175, shadow_blur=7,
+               stroke=0, stroke_alpha=255, stroke_blur=1.2,
                color=(252, 251, 247, 255), shadow_color=(0, 0, 0), plate_color=(20, 24, 28),
                plate_pad=26, plate_blur=24, top=250, wh=(W, H)):
     """返回 RGBA：只有底衬/描影/笔画不透明，可直接 overlay 到任何画面。"""
@@ -61,6 +62,26 @@ def text_layer(lines, size=80, step=88, plate=0, shadow_alpha=175, shadow_blur=7
                                   colx + wmax + plate_pad, y1 + plate_pad],
                                  radius=28, fill=tuple(plate_color) + (int(plate),))
         out = Image.alpha_composite(out, under.filter(ImageFilter.GaussianBlur(plate_blur)))
+
+    # ②′ 描边：沿 N 个方向偏移画字，形成贴合笔画的等宽外轮廓。
+    #     亮底白字要的是这个，不是 plate——plate 是矩形，放大就是一块灰板
+    #     （《山中雪后》实测 plate 150 把日头都压暗了，用户退回）。
+    if stroke > 0:
+        import math
+        ring = Image.new('RGBA', (w, h), (0, 0, 0, 0)); dr = ImageDraw.Draw(ring)
+        offs = [(0, 0)]
+        for k in range(16):
+            ang = k * math.pi / 8
+            offs.append((round(math.cos(ang) * stroke, 1), round(math.sin(ang) * stroke, 1)))
+        for text, right, wmax, colx, sz, st, tp, fnt in cols:
+            y = tp
+            for ch in text:
+                bb = fnt.getbbox(ch)
+                x = colx + (wmax - (bb[2] - bb[0])) / 2 - bb[0]
+                for dx, dy in offs:
+                    dr.text((x + dx, y + dy), ch, font=fnt,
+                            fill=tuple(shadow_color) + (stroke_alpha,))
+        out = Image.alpha_composite(out, ring.filter(ImageFilter.GaussianBlur(stroke_blur)))
 
     # ② 描影 ③ 字
     shadow = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ds = ImageDraw.Draw(shadow)
@@ -88,6 +109,9 @@ if __name__ == '__main__':
     ap.add_argument('--lines', nargs='+', required=True,
                     help='文字[:右[:字身[:字距[:顶]]]]，右列在前。例：山一程:140:70:76:250')
     ap.add_argument('--plate', type=int, default=0)
+    ap.add_argument('--stroke', type=float, default=0,
+                    help='贴合笔画的等宽描边像素数。亮底白字用这个（3–4），别用 --plate：'
+                         'plate 是矩形，放大就是一块灰板')
     ap.add_argument('--ink', action='store_true',
                     help='墨字白晕——雪景/白墙/晴云等亮底必用（白字对比度会掉到 1.1–1.5:1，等于隐形）')
     ap.add_argument('--shadow-alpha', type=int, default=175,
@@ -107,7 +131,7 @@ if __name__ == '__main__':
         kw = dict(shadow_alpha=a.shadow_alpha if a.shadow_alpha != 175 else 150,
                   shadow_blur=a.shadow_blur,
                   color=(26, 26, 30, 255), shadow_color=(252, 251, 247))
-    L = text_layer(cols, plate=a.plate, **kw)
+    L = text_layer(cols, plate=a.plate, stroke=a.stroke, **kw)
     L.save(a.out)
     b = L.split()[3].getbbox()
     print(f"  {a.out}  bbox {b}  不透明 {sum(1 for v in L.split()[3].getdata() if v):,}")
