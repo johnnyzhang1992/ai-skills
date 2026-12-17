@@ -36,7 +36,7 @@ FONT = find_font()
 
 
 def text_layer(lines, size=80, step=88, plate=0, shadow_alpha=175, shadow_blur=7,
-               color=(252, 251, 247, 255), plate_color=(20, 24, 28),
+               color=(252, 251, 247, 255), shadow_color=(0, 0, 0), plate_color=(20, 24, 28),
                plate_pad=26, plate_blur=24, top=250, wh=(W, H)):
     """返回 RGBA：只有底衬/描影/笔画不透明，可直接 overlay 到任何画面。"""
     w, h = wh
@@ -70,7 +70,7 @@ def text_layer(lines, size=80, step=88, plate=0, shadow_alpha=175, shadow_blur=7
         for c in text:
             bb = fnt.getbbox(c)
             x = colx + (wmax - (bb[2] - bb[0])) / 2 - bb[0]
-            ds.text((x, y), c, font=fnt, fill=(0, 0, 0, shadow_alpha))
+            ds.text((x, y), c, font=fnt, fill=tuple(shadow_color) + (shadow_alpha,))
             dl.text((x, y), c, font=fnt, fill=color)
             y += st
     out = Image.alpha_composite(out, shadow.filter(ImageFilter.GaussianBlur(shadow_blur)))

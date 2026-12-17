@@ -22,7 +22,7 @@ def darken(src, bright, sat=0.85, blur=1.2):
 
 
 def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
-          title_size=108, bright=0.66):
+          title_size=108, bright=0.66, ink=False):
     """右上竖版：标题 108/116 右190 顶200；作者 62/68 右398 低56；诗句 80/88 左下。
 
     诗句含「，」时自动拆两列（对句），列距 23；并按字数反算 top，
@@ -53,7 +53,10 @@ def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
                 cols.append((x, 880 - i * 103, 80, 88, top))
         else:
             cols.append((line, 880, 80, 88, 800))
-    L = text_layer(cols, plate=plate, shadow_alpha=175, shadow_blur=7)   # 定稿值；加粗被退回过
+    # 雪景/白墙/宣纸底：白字对比度只有 1.2–2.1:1（硬判据 4.5），必须改墨字＋白晕。
+    kw = dict(color=(26, 26, 30, 255), shadow_color=(252, 251, 247)) if ink else {}
+    L = text_layer(cols, plate=plate, shadow_alpha=175 if not ink else 150,
+                   shadow_blur=7, **kw)   # 定稿值；加粗被退回过
     res = Image.alpha_composite(base.convert('RGBA'), L).convert('RGB')
     res.save(out, quality=95)
     b = L.split()[3].getbbox()
@@ -64,7 +67,7 @@ def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
     print(f"  ✓ {p34}  1080×1427 平台尺寸")
 
 
-def hcenter(src, lines, out='card.png', bright=0.30, sat=0.72, blur=1.4, gap_scale=1.0):
+def hcenter(src, lines, out='card.png', bright=0.30, sat=0.72, blur=1.4, gap_scale=1.0, ink=False):
     """横排居中卡片，迭代到中心 = (540, 960)。
     lines = [(文字, 字身, 行后间距), ...]"""
     base = darken(src, bright, sat, blur)
@@ -79,9 +82,10 @@ def hcenter(src, lines, out='card.png', bright=0.30, sat=0.72, blur=1.4, gap_sca
             y += gap * gap_scale
             f = ImageFont.truetype(FONT, sz, index=3)
             w = d.textlength(txt, font=f); x = (W - w) / 2 + sx
+            sc, tc = ((252, 251, 247, 150), (26, 26, 30, 255)) if ink else ((0, 0, 0, 205), (252, 251, 247, 255))
             for dx, dy in [(0,3),(3,0),(0,-3),(-3,0),(2,2),(-2,2),(2,-2),(-2,-2)]:
-                d.text((x+dx, y+dy), txt, font=f, fill=(0, 0, 0, 205))
-            d.text((x, y), txt, font=f, fill=(252, 251, 247, 255))
+                d.text((x+dx, y+dy), txt, font=f, fill=sc)
+            d.text((x, y), txt, font=f, fill=tc)
             y += sz
         return img
 
@@ -105,16 +109,18 @@ if __name__ == '__main__':
     c.add_argument('--dynasty', help='朝代小字冠于姓名上方（如 唐代）；不传则只排作者')
     c.add_argument('--title-size', type=int, default=108, help='标题字身，定稿 108')
     c.add_argument('--bright', type=float, default=0.66, help='底图压暗系数，亮底可提到 0.8')
+    c.add_argument('--ink', action='store_true', help='墨字白晕——雪景/白墙/宣纸等亮底必用（白字对比度会掉到 1.2–2.1:1）')
     f = sub.add_parser('full')
     f.add_argument('--src', required=True); f.add_argument('--title', required=True)
     f.add_argument('--author', required=True)
     f.add_argument('--lines', nargs='+', required=True, help='按原文自然换行的各行')
     f.add_argument('--out', default='base/full_card.png')
+    f.add_argument('--ink', action='store_true', help='墨字白晕，亮底必用')
     a = ap.parse_args()
     os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)
     if a.mode == 'cover':
         cover(a.src, a.title, a.author, a.line, a.out, a.plate, a.dynasty,
-          title_size=a.title_size, bright=a.bright)
+          title_size=a.title_size, bright=a.bright, ink=a.ink)
     else:
         rows = [(a.title, 96, 0), (a.author, 46, 64)] + [(t, 52, 104 if i == 0 else 0) for i, t in enumerate(a.lines)]
-        hcenter(a.src, rows, a.out)
+        hcenter(a.src, rows, a.out, ink=a.ink)
