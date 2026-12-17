@@ -76,7 +76,7 @@ description: >-
 | 5 | **用户先点基线帧（4 分）→ 看过点头 → 再点五帧（每帧 4 分）** → 按 `createdAt` 排序下载 → 八查 | 用户决定 | `canvas.py dl`、`check.py` |
 | 6 | **先问模型与音色（闸门 A）**，再出旁白 ＋ 环境声 | 2–6 ⚠ | `measure_audio.py` |
 | 7 | **先问封面三件事（见下），再出封面、尾帧、字幕** | **0** | `make_cards.py`、`make_layers.py` |
-| 8 | 合成（或打包交剪映） | 0 | `assemble.py` |
+| 8 | 合成（或打包交剪映）——**形态 A 的「推拉」在这一步兑现，`--kb` 每段给 in/out/panL/panR/none** | 0 | `assemble.py` |
 
 ## 两个必问闸门
 
@@ -186,7 +186,7 @@ iMovie 素材库环境声 0 分，自己铺。
 | `scripts/make_layers.py` | 竖排字幕透明层（多列、可不同字号、底衬每列一块） |
 | `scripts/make_cards.py` | 封面 + 尾帧全文卡（PIL 合成，含迭代居中） |
 | `scripts/measure_audio.py` | 旁白时长／每字／电平；句界切分（**判据看静音本身宽度**） |
-| `scripts/assemble.py` | ffmpeg 一条命令合成：画面叠化＋三层音频＋响度 |
+| `scripts/assemble.py` | ffmpeg 一条命令合成：画面**推拉横移**（`--kb`）＋叠化＋透明字幕层（`--layer`）＋三层音频＋响度 |
 | `templates/拼提示词.py` | 共享块（画风/朝代钉/人物/禁项）＋ N 份帧内容的骨架 |
 
 ## 成本参考（实测）
@@ -251,7 +251,7 @@ scripts/ 下有没有干这件事的？
   make_layers.py  竖排字幕透明层
   make_cards.py   封面 + 尾帧全文卡
   measure_audio.py 旁白时长／每字／电平／句界
-  assemble.py     画面叠化 + 三层音频 + 响度
+  assemble.py     画面推拉横移(--kb) + 叠化 + 字幕层(--layer) + 三层音频 + 响度
 ```
 
 **有，就改它，别另写一份。** 改脚本是把教训固化到全项目；
