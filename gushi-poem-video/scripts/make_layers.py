@@ -81,6 +81,7 @@ def text_layer(lines, size=80, step=88, plate=0, shadow_alpha=175, shadow_blur=7
                 for dx, dy in offs:
                     dr.text((x + dx, y + dy), ch, font=fnt,
                             fill=tuple(shadow_color) + (stroke_alpha,))
+                y += st      # ⚠ 漏这行会把整列字叠在同一个 y 上，糊成一坨黑
         out = Image.alpha_composite(out, ring.filter(ImageFilter.GaussianBlur(stroke_blur)))
 
     # ② 描影 ③ 字
