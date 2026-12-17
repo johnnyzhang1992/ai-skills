@@ -49,6 +49,10 @@ def main():
     ap.add_argument('--sfx-hi', type=float, default=0.85, help='旁白间隙视频音效的系数')
     ap.add_argument('--trans', type=float, default=0.4)
     ap.add_argument('--fps', type=int, default=24)
+    ap.add_argument('--kb', nargs='*', default=[],
+                    help="每段的运动：in 推 / out 拉 / panL panR 横移 / none 静止。"
+                         "顺序同 --pic。不给就是全 none。"
+                         "⚠ 烤了字的图（封面、尾帧）必须给 none——zoompan 会重采样文字成毛边")
     ap.add_argument('--layer', nargs='*', default=[],
                     help="字幕透明层 file@起:止（秒），可多个。"
                          "叠在 xfade 之后、format 之前——即推拉与溶解都算完再上字，"
@@ -69,11 +73,39 @@ def main():
 
     ins, fl = [], []
     for i, (p, _) in enumerate(pics):
-        if dur(p) is None:
+        mode = a.kb[i] if i < len(a.kb) else 'none'
+        # ⚠ 推拉段只能喂【一帧】：若用 -loop 1 -t 喂 72 帧，
+        #   zoompan d=72 会对每帧再产 72 帧 → 72×72，3 秒段变成 218 秒。
+        if mode != 'none' and dur(p) is None:
+            ins += ['-i', p]
+        elif dur(p) is None:
             ins += ['-loop', '1', '-framerate', str(a.fps), '-t', f'{LEN[i]:.3f}', '-i', p]
         else:
             ins += ['-i', p]
-        fl.append(f'[{i}:v]scale=1080:1920:flags=lanczos,setsar=1,fps={a.fps},settb=1/{a.fps}[p{i}]')
+        if mode == 'none' or dur(p) is not None:
+            fl.append(f'[{i}:v]scale=1080:1920:flags=lanczos,setsar=1,'
+                      f'fps={a.fps},settb=1/{a.fps}[p{i}]')
+        else:
+            # 幅度按段长给（技能：3.4s→0.04–0.05，7.7s→0.08）
+            amp = round(min(0.09, max(0.03, 0.045 * LEN[i] / 3.4)), 4)
+            n = max(2, int(round(LEN[i] * a.fps)))
+            step = round(amp / (n - 1), 6)          # 步长铺满整段，别早早被钳住
+            cx = "iw/2-(iw/zoom/2)"
+            cy = "ih/2-(ih/zoom/2)"
+            if mode == 'in':
+                z, x, y = f"min(1+{step}*on,{1+amp})", cx, cy
+            elif mode == 'out':                     # 递减必须用 max，min 会把 z 钉死
+                z, x, y = f"max({1+amp}-{step}*on,1)", cx, cy
+            elif mode == 'panL':
+                z, x, y = f"{1+amp}", f"(iw-iw/zoom)*(1-on/{n-1})", cy
+            elif mode == 'panR':
+                z, x, y = f"{1+amp}", f"(iw-iw/zoom)*on/{n-1}", cy
+            else:
+                raise SystemExit(f"  ✗ --kb 不认 '{mode}'（可用 in/out/panL/panR/none）")
+            # 3× 上采样消顿挫：1080 直接 zoompan 位移标准差 0.56，3× 后 0.16
+            fl.append(f"[{i}:v]scale=3240:5760:flags=lanczos,"
+                      f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s=2160x3840:fps={a.fps},"
+                      f"scale=1080:1920:flags=lanczos,setsar=1,settb=1/{a.fps}[p{i}]")
     for i in range(len(offs)):
         src = f'p{i}' if i == 0 else f'x{i}'
         dst = f'x{i+1}' if i < len(offs) - 1 else 'vb'
