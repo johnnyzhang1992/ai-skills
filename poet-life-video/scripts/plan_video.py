@@ -209,12 +209,14 @@ def check(shots, total, strict=False):
                 f"{len(s['info'].get('works') or [])} 作品 + "
                 f"{2 if s['info']['turn'] else 0} 判词）"
                 f"——减格或拆镜，别缩字号")
-        room = LAYOUTS.get(len(s["cells"]), LAYOUTS[4])["text_lines"]
+        # 一页一格（2026-12-16 定案）：LAYOUTS 只剩 key 1，旧代码的
+        # LAYOUTS.get(n, LAYOUTS[4]) 兑底会报 KeyError: 4。
+        room = LAYOUTS[1]["text_lines"]
         need = text_rows(s)
         if need > room:
             problems.append(
-                f"{s['id']} 要放 {need} 行信息，但 {len(s['cells'])} 格的纸底只够 "
-                f"{room} 行——格子多了就没地方写字，减到 2 格以内或删文字")
+                f"{s['id']} 要放 {need} 行信息，但一页满幅 9:16 只够 "
+                f"{room} 行——删文字或拆成两镜，别缩字号")
         if not s["info"]["year"] and not s["info"]["reign"]:
             (problems if strict else warns).append(
                 f"{s['id']} 缺时空定位（year/age/reign）")
@@ -307,15 +309,17 @@ def looks_like_storyboard(data):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pages", help="pages.yaml 或已填好的 storyboard.yaml")
-    ap.add_argument("--group", type=int, default=2, help="每镜装几格 1–4")
+    ap.add_argument("--group", type=int, default=1,
+                    help="每镜装几格；2026-12-16 改为一页一格，只能给 1")
     ap.add_argument("--pick", help="p1:1-2,p2:4")
     ap.add_argument("--out")
     ap.add_argument("--emit", action="store_true")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
 
-    if not (1 <= a.group <= 4):
-        sys.exit("--group 只能是 1–4")
+    if a.group != 1:
+        sys.exit("--group 只能是 1：2026-12-16 已改为「一页一格」，"
+                 "LAYOUTS 不再支持多格。要一镜多事，请拆成多镜。")
 
     data = load(a.pages)
 
@@ -350,7 +354,7 @@ def main():
     if a.emit:
         for s in shots:
             n = len(s["cells"])
-            lay = LAYOUTS[n]
+            lay = LAYOUTS.get(n) or LAYOUTS[1]   # 一页一格后 n 恒为 1，兼容旧分镜文件
             print(f"--- {s['id']}｜{n} 格｜{lay['ratio']} {lay['size'][0]}×{lay['size'][1]}"
                   f"｜纸底 {lay['paper']} px 可放 {lay['text_lines']} 行 ---")
             if n > 1:
