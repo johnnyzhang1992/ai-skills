@@ -49,6 +49,10 @@ def main():
     ap.add_argument('--sfx-hi', type=float, default=0.85, help='旁白间隙视频音效的系数')
     ap.add_argument('--trans', type=float, default=0.4)
     ap.add_argument('--fps', type=int, default=24)
+    ap.add_argument('--layer', nargs='*', default=[],
+                    help="字幕透明层 file@起:止（秒），可多个。"
+                         "叠在 xfade 之后、format 之前——即推拉与溶解都算完再上字，"
+                         "字幕不会被溶解带偏。例：layers/s1.png@2.85:5.34")
     ap.add_argument('--out', default='build/成片.mp4')
     a = ap.parse_args()
 
@@ -74,7 +78,18 @@ def main():
         src = f'p{i}' if i == 0 else f'x{i}'
         dst = f'x{i+1}' if i < len(offs) - 1 else 'vb'
         fl.append(f'[{src}][p{i+1}]xfade=transition=fade:duration={T}:offset={offs[i]}[{dst}]')
-    fl.append('[vb]format=yuv420p[vout]')
+    # ── 字幕透明叠层：必须在 xfade 全链之后，否则叠化会把字一起溶解 ──
+    cur = 'vb'
+    for j, spec in enumerate(a.layer):
+        f, span = spec.rsplit('@', 1)
+        st, en = span.split(':')
+        ins += ['-loop', '1', '-framerate', str(a.fps), '-t', f'{TOTAL:.3f}', '-i', f]
+        idx = ins.count('-i') - 1
+        nxt = f'ly{j}'
+        fl.append(f"[{cur}][{idx}:v]overlay=0:0:"
+                  f"enable='between(t,{st},{en})'[{nxt}]")
+        cur = nxt
+    fl.append(f'[{cur}]format=yuv420p[vout]')
 
     n_pic = len(pics); n_vid = len([p for p in pics if dur(p[0])])
     vi = 0; shift = 0

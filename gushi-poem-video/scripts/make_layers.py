@@ -88,13 +88,26 @@ if __name__ == '__main__':
     ap.add_argument('--lines', nargs='+', required=True,
                     help='文字[:右[:字身[:字距[:顶]]]]，右列在前。例：山一程:140:70:76:250')
     ap.add_argument('--plate', type=int, default=0)
+    ap.add_argument('--ink', action='store_true',
+                    help='墨字白晕——雪景/白墙/晴云等亮底必用（白字对比度会掉到 1.1–1.5:1，等于隐形）')
+    ap.add_argument('--shadow-alpha', type=int, default=175,
+                    help='描影不透明度，亮底白字提到 255')
+    ap.add_argument('--shadow-blur', type=int, default=7,
+                    help='描影模糊半径，亮底要的是调小这个值（3），不是调大 alpha')
     ap.add_argument('--out', default='layer.png')
     a = ap.parse_args()
     cols = []
     for s in a.lines:
         p = s.split(':')
         cols.append(tuple([p[0]] + [int(x) for x in p[1:]]))
-    L = text_layer(cols, plate=a.plate)
+    kw = dict(color=(26, 26, 30, 255), shadow_color=(252, 251, 247), shadow_alpha=150) if a.ink else {}
+    if not a.ink:
+        kw = dict(shadow_alpha=a.shadow_alpha, shadow_blur=a.shadow_blur)
+    else:
+        kw = dict(shadow_alpha=a.shadow_alpha if a.shadow_alpha != 175 else 150,
+                  shadow_blur=a.shadow_blur,
+                  color=(26, 26, 30, 255), shadow_color=(252, 251, 247))
+    L = text_layer(cols, plate=a.plate, **kw)
     L.save(a.out)
     b = L.split()[3].getbbox()
     print(f"  {a.out}  bbox {b}  不透明 {sum(1 for v in L.split()[3].getdata() if v):,}")
