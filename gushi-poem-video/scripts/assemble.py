@@ -119,7 +119,9 @@ def main():
     fl.append(''.join(f'[sv{j}]' for j in range(vi)) +
               f'amix=inputs={vi}:duration=longest:normalize=0,volume=eval=frame:volume=\'{expr}\','
               f'afade=t=out:st={TOTAL-1.2:.3f}:d=1.2[sfx]')
-    ai = n_pic + shift   # 视频段音频就在 [i:a]，不占额外输入索引；shift 见上面静音源
+    # 注意：--layer 的输入是在 xfade 段就插进来的，占了 pics 之后的号，
+    # 这里必须把它算进去，否则 ai 会指到字幕层（只有视频流）→ ffmpeg 报 ':a'。
+    ai = n_pic + len(a.layer) + shift   # 视频段音频就在 [i:a]，不占额外输入索引；shift 见上面静音源
     if a.amb:
         ins += ['-i', a.amb]
         fl.append(f'[{ai}:a]atrim=0:{TOTAL},asetpts=PTS-STARTPTS,volume={a.amb_vol},'
