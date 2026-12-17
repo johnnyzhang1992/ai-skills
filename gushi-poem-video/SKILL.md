@@ -72,11 +72,11 @@ description: >-
 | 1 | 读诗出三样：叙述视角、物质链条＋空间动线＋填充物、**朝代与身份** | 0 | — |
 | 2 | **验锚点**：量 R−B／饱和／明度，看题材 | 0 | `check.py --anchor` |
 | 3 | **建基线帧节点**（题材中性，只验画法） | **0** | `canvas.py` |
-| 4 | 写 N 份提示词，建**图片节点** `--ref node:基线帧`（同一轮做完） | **0** | `拼提示词.py`、`canvas.py` |
+| 4 | 写 N 份提示词 → **跑 `check_prompts.py` 自检** → 建**图片节点** `--ref node:基线帧`（同一轮做完） | **0** | `拼提示词.py`、**`check_prompts.py`**、`canvas.py` |
 | 5 | **用户先点基线帧（4 分）→ 看过点头 → 再点五帧（每帧 4 分）** → 按 `createdAt` 排序下载 → 八查 | 用户决定 | `canvas.py dl`、`check.py` |
 | 6 | **先问模型与音色（闸门 A）**，再出旁白 ＋ 环境声 | 2–6 ⚠ | `measure_audio.py` |
 | 7 | **先问封面三件事（见下），再出封面、尾帧、字幕** | **0** | `make_cards.py`、`make_layers.py` |
-| 8 | 合成（或打包交剪映）——**形态 A 的「推拉」在这一步兑现，`--kb` 每段给 in/out/panL/panR/none** | 0 | `assemble.py` |
+| 8 | **先跑 `preflight.py` 对账时间戳** → 合成（或打包交剪映）。形态 A 的「推拉」在这步兑现，`--kb` 每段给 in/out/panL/panR/none | 0 | **`preflight.py`**、`assemble.py` |
 
 ## 两个必问闸门
 
@@ -186,6 +186,8 @@ iMovie 素材库环境声 0 分，自己铺。
 | `scripts/make_layers.py` | 竖排字幕透明层（多列、可不同字号、底衬每列一块） |
 | `scripts/make_cards.py` | 封面 + 尾帧全文卡（PIL 合成，含迭代居中） |
 | `scripts/measure_audio.py` | 旁白时长／每字／电平；句界切分（**判据看静音本身宽度**） |
+| `scripts/check_prompts.py` | **扫生成的提示词，把历期踩过的坑变成自动报错**：比例数字、空引用「按角色卡」、元话语、留白词、袍色冲突、段落重复、多人未分段、天气假设、字数。写完 prompt 必跑 |
+| `scripts/preflight.py` | **合成前三层时间戳对账**：节点→本地（画布上又生成过）、本地内部（封面/尾帧是否晚于其源帧）、成片 vs 全部输入。防"烘进图里的东西悄悄过期" |
 | `scripts/assemble.py` | ffmpeg 一条命令合成：画面**推拉横移**（`--kb`）＋叠化＋透明字幕层（`--layer`）＋三层音频＋响度 |
 | `templates/拼提示词.py` | 共享块（画风/朝代钉/人物/禁项）＋ N 份帧内容的骨架 |
 
@@ -246,6 +248,8 @@ iMovie 素材库环境声 0 分，自己铺。
 
 ```
 scripts/ 下有没有干这件事的？
+  check_prompts.py  ← 写完提示词必跑，3 秒，防的是重出 3 分一张的图
+  preflight.py      ← 合成前必跑，防把旧图烘进封面和成片
   check.py        八查量化（亮度／R−B／纯白／字列 bbox／锚点体检）
   canvas.py       建节点、上传、回读、按 createdAt 下载
   make_layers.py  竖排字幕透明层

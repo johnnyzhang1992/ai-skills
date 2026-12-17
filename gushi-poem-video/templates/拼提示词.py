@@ -71,6 +71,26 @@ F.append(J([
 
 # TODO: 继续 F.append(...) 到 N 帧
 
+# ── 写 prompt 时的硬规矩（每条都是真金白银换来的，别重犯）──────────
+# 1 尺度：⛔「占画面高约三分之一」是无效写法（模型没有像素比例概念）。
+#   要写物理关系：「门屋屋檐压在他头顶上方」「比路旁柿树矮得多，树有他三四个人高」。
+# 2 人物：⛔「按角色卡」是空引用——拼装是逐段 concat，模型看不到你的变量表。
+#   多人同框时逐字写进那一句，且**袍色每帧都要显式写**，漏写模型自己编 → 跨帧不像同一人。
+# 3 面部：要三层一起写，缺一层就崩——
+#   ① 形状（眉淡而平直、眼形细长）② 表情与视线（目光平视微垂、神情平静）
+#   ③ 反向禁令（不许浓眉、皱眉、瞪眼、斜睨、凶相）。
+#   ⚠ 褒义气质词（孤峭、清癯、风骨、嶙峋）画出来往往是凶/瘦/硬，不是高洁。
+#   ⚠ 别写「不画五官」——模型若仍把人物画大，就交出无脸男。背影才可以不画脸。
+# 4 天气：色调块里的天气/光源/云相是「这首诗的」，不是「这个支线的」。
+#   复用前逐句问：这句诗支持吗？（雪后初晴照抄「天是阴的灰蓝」= 整组画反）
+# 5 遮挡：要写物理成因，不要写视觉结果。
+#   ✗「山脊线整齐切口横过圆盘」→ 模型在圆盘上画一条线
+#   ✓「山脊挡在太阳前面、山不透明、照不到山脊以下」→ 真遮挡
+# 6 留白：⛔ 不写「上方留白」，会把天空和主体一起挤走。信息层走独立透明叠层。
+# 7 建筑/地理：按诗人实际所在地写，别套「泛化古风山居」。
+#   晋南→夯土院墙、柿树、黄土梁峁；江南才有竹篱。身份决定体面程度。
+# 8 字数：>1000 打回。超线先砍与参考图重复的画风块、以及共享块，别砍帧内容。
+
 if __name__ == '__main__':
     out = os.path.dirname(os.path.abspath(__file__))
     for i, body in enumerate(F, 1):
@@ -78,3 +98,10 @@ if __name__ == '__main__':
         open(os.path.join(out, f"f{i}-prompt.txt"), "w", encoding="utf-8").write(full)
         n = len(full.replace("\n", "").replace(" ", ""))
         print(f"  f{i}  {n} 字  {'✓' if n <= 900 else ('⚠ 偏长' if n < 1000 else '✗ 超 1000 打回线')}")
+    # 生成完立刻自检——别靠肉眼
+    import subprocess, sys as _s
+    for _c in ('../scripts/check_prompts.py', 'scripts/check_prompts.py'):
+        if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), _c)):
+            subprocess.run([_s.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), _c),
+                            os.path.dirname(os.path.abspath(__file__)) or '.'])
+            break
