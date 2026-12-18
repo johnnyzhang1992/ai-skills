@@ -106,9 +106,12 @@ def main():
             else:
                 raise SystemExit(f"  ✗ --kb 不认 '{mode}'（可用 in/out/panL/panR/none）")
             if a.draft:
-                # 草稿：1× 直接 zoompan，位移有取整顿挫，但看排期/叠层足够
+                # 草稿：1× 直接 zoompan，位移有取整顿挫，但看排期/叠层足够。
+                # ⚠ d 必须是 n（段帧数）：移动段喂的是【单帧】输入（无 -loop），
+                # 照 build_video.py 的 d=1 写这里每段只出 1 帧，xfade 链长塌掉，
+                # 成片从第二段起全是最后一帧的残影（2026-12-18 实测踩过）。
                 fl.append(f"[{i}:v]scale=1080:1920:flags=bicubic,"
-                          f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s=1080x1920:fps={a.fps},"
+                          f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s=1080x1920:fps={a.fps},"
                           f"setsar=1,settb=1/{a.fps}[p{i}]")
             else:
                 # 3× 上采样消顿挫：1080 直接 zoompan 位移标准差 0.56，3× 后 0.16
