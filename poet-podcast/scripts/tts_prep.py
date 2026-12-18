@@ -148,7 +148,14 @@ def main():
         r = (f'公元{cn_year(int(y))}年' if len(y) == 3 else f'公元{y}年')
         chg.append((m.group(0), r, '年份裸数字读法不稳'))
         return r
-    txt = re.sub(r'\b(\d{3,4})\s*年', year_sub, txt)
+    def year_sub2(m):
+        y = m.group(2)
+        if len(y) != 3:
+            return m.group(0)
+        r = f'公元{cn_year(int(y))}年'
+        chg.append((m.group(0), r, '年份裸数字读法不稳'))
+        return r
+    txt = re.sub(r'(公元)?\s*(\d{3,4})\s*年', year_sub2, txt)
     # ⚠ 年份会被转成「公元七百六十八年」，转换后查不到——必须在稿面数。
     # 规则：裸年份 ≤ 每三年一次。密度过高说明在念年表，不是讲故事。
     nyear = len([c for c in chg if c[1].startswith('公元')])
