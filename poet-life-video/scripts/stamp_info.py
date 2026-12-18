@@ -71,6 +71,8 @@ def fit_cover(src, W, H):
 
 
 def num(n):
+    if isinstance(n, str):          # 「生」「身后」这类非年龄角标，原样输出
+        return n
     n = int(n)
     if n < 10:
         return CN[n]
@@ -104,7 +106,14 @@ def compose(info):
 def badge(canvas, probe, info):
     """角标：无底衬、白字加描影；文字在行框内垂直居中，上下留白相等。"""
     W, H = canvas.size
-    txt = f"{info['year']} · {info['reign']} · {num(info['age'])}岁"
+    age = info.get("age")
+    # 数字年龄 → 「二十四岁」；「生」「身后」这类非年龄标记 → 直接挂在纪年后面，不补「岁」
+    if age in (None, ""):
+        txt = f"{info['year']} · {info['reign']}"
+    elif isinstance(age, str):
+        txt = f"{info['year']} · {info['reign']} · {age}"
+    else:
+        txt = f"{info['year']} · {info['reign']} · {num(age)}岁"
     f = kaiti(BADGE_SIZE)
     x, box_h = BADGE_X, BADGE_BOX_H
     y0 = int(H * BADGE_Y_RATIO)
@@ -145,7 +154,13 @@ def vquote(canvas, probe, quotes, src=""):
     """
     if not quotes:
         return canvas
-    quotes = split_couplet(quotes)
+    # quotes 写成单个字符串时，split_couplet 会逐字迭代、把「，」拆成两个空串，
+    # 后面 max() 直接崩。统一规整成 list，并去掉句末句号（竖排不带标点）。
+    if isinstance(quotes, str):
+        quotes = [quotes]
+    quotes = [q.strip().rstrip("。") for q in split_couplet(quotes) if q and q.strip()]
+    if not quotes:
+        return canvas
     W, H = canvas.size
     longest = max(len(q) for q in quotes)
     size = 76 if longest <= 6 else (64 if longest <= 8 else 56)
@@ -178,7 +193,15 @@ def vquote(canvas, probe, quotes, src=""):
         fs = kaiti(max(28, size // 2))
         # 竖排从右往左读，出处要在第一列上方，读者先见作者再见句
         wq = max(f.getbbox(c)[2] - f.getbbox(c)[0] for c in quotes[0])
-        sx = first_right - wq / 2 - fs.getlength(src) / 2
+        sl = fs.getlength(src)
+        sx = first_right - wq / 2 - sl / 2
+        # 出处一长就往右顶出画外：《自京赴奉先县咏怀五百字》14 字实测被右边缘切掉。
+        # 不缩字号，改成夹在画面安全区里（左右各留 56）。
+        margin = 56
+        if sx + sl > W - margin:
+            sx = W - margin - sl
+        if sx < margin:
+            sx = margin
         sy = QUOTE_TOP - 54
         ds.text((sx + 2, sy + 2), src, font=fs, fill=(0, 0, 0, 235))
         dt.text((sx, sy), src, font=fs, fill=(252, 251, 247, 255))

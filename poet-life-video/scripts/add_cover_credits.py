@@ -142,6 +142,11 @@ def main():
     ap.add_argument("--plate-bleed", action="store_true", help="底衬左缘出画，只留右边界")
     ap.add_argument("--plate-feather", type=int, default=2, help="底衬羽化像素；给 28–40 就变成柔光、看不出矩形")
     ap.add_argument("--plate", type=int, default=0, help="纸底衬透明度 0=不加，建议 190–215")
+    ap.add_argument("--series", default="",
+                    help="主标题**右侧**的一列竖排，如 \"诗人传|其二\"（| 之间留一道空隙）；"
+                         "字号取 --series-size，顶端与主标题对齐")
+    ap.add_argument("--series-size", type=int, default=0, help="默认 = --size 的 24%%")
+    ap.add_argument("--series-gap", type=int, default=0, help="组间空隙，默认 = 字距的 0.6")
     ap.add_argument("--measure", action="store_true")
     ap.add_argument("--out")
     a = ap.parse_args()
@@ -163,6 +168,19 @@ def main():
     cols = [c.strip() for c in a.cols.split(",") if c.strip()]
     cs = columns(a.title, cols, a.size, a.step, a.right, a.top,
                  a.sub_size, a.sub_step, a.sub_gap, a.sub_drop, W)
+    if a.series:
+        # 主标题右侧再加一列「诗人传／其二」。现有 columns() 只往左排，
+        # 这列要往右，所以单独算：右边缘紧贴标题右缘再往右让 34px。
+        ssz = a.series_size or max(28, int(a.size * 0.24))
+        sstep = ssz + max(8, int(ssz * 0.22))
+        ft = kaiti(a.size)
+        tw = max(ft.getbbox(c)[2] - ft.getbbox(c)[0] for c in a.title)
+        sx_right = min(W - 56, W - a.right + tw + 34 + ssz)
+        fs = kaiti(ssz)
+        for grp in [g for g in a.series.split("|") if g]:
+            w = max(fs.getbbox(ch)[2] - fs.getbbox(ch)[0] for ch in grp)
+            cs.append((grp, ssz, sstep, sx_right, a.top))
+            sx_right -= w + (a.series_gap or int(sstep * 0.6))
 
     # 底：亮底用白晕，暗底用黑描影
     under = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -224,7 +242,19 @@ def main():
                     last_stop = len(cur) - 1
             if cur:
                 wrapped.append(cur)
-            lines = wrapped
+            # 收尾标点不许落行首：把行首的「」』）》，。、；：」挪回上一行末尾。
+            # 实测「被世人尊为『诗圣』」会把 』 折到下一行开头，读起来像排版错误。
+            CLOSE = "」』）》），。、；：！？"
+            fixed = []
+            for seg in wrapped:
+                # 可能要挪不止一个字符：实测会同时出现「」，」两个收尾标点连在行首，
+                # 单次挪动只处理一个，第二个还留在行首。用 while 挪干净。
+                while fixed and seg and seg[0] in CLOSE:
+                    fixed[-1] += seg[0]
+                    seg = seg[1:]
+                if seg:
+                    fixed.append(seg)
+            lines = fixed
         fonts = [kaiti(a.bio_size if i == 0 else a.bio_size - 4) for i in range(len(lines))]
         widths = [ImageDraw.Draw(Image.new("RGBA", (1, 1))).textlength(t, font=f)
                   for t, f in zip(lines, fonts)]

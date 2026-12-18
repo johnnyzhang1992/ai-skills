@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """从「诗人传」视频项目目录提取数据，生成播客稿骨架。
 
-  python3 build_podcast.py ~/Downloads/李白-诗人视频
+  python3 build_podcast.py ~/Downloads/诗人生平解说视频/李白
   python3 build_podcast.py --bare 杜甫
 
 输出到 stdout（可重定向）：

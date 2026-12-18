@@ -78,8 +78,13 @@ def items(story):
         out.append(t)
     out += [dict(s) for s in story.get("shots", [])]
     if story.get("end"):
-        e = dict(story["end"]); e.setdefault("id", "end"); e.setdefault("card", True)
-        out.append(e)
+        e = story["end"]
+        # end 可以是单个 dict，也可以是列表（多张尾卡：纪年卡 → 作品卡）
+        for k, one in enumerate(e if isinstance(e, list) else [e]):
+            d = dict(one)
+            d.setdefault("id", "end" if k == 0 else f"end{k+1}")
+            d.setdefault("card", True)
+            out.append(d)
     return out
 
 
