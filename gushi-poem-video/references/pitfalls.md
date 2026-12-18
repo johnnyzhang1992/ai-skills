@@ -11,6 +11,7 @@
 | **`resource download` 的 id 是位置参数** | 写成 `--resource-id` 静默失败、零字节落盘 | `resource download <id> -o <file>` |
 | **`resource download` 目标已存在会报错** | `The download destination already exists` | 先 `os.remove` 再下 |
 | **`canvas create --name` 报错但画布已建成** | 报 `unrecognized option`，重试多出空画布，且 **CLI 没有 `canvas delete`** | 名字是**位置参数**：`canvas create "名称" --use`；返回嵌在 `data.project` |
+| **`assemble.py` 两个参数单位不同** | `--narr file:250` 是**毫秒**，`--layer file@4.01:7.79` 是**秒**。照 narr 的习惯给 layer 传毫秒（@4010:7790），enable 恒假，**字幕层静默消失**，画面干净得看不出漏了 |
 | **视频时长字段叫 `durationSeconds`** | 读 `duration` 拿到 None，误判成参数没写进去 | 读 `durationSeconds` |
 | **画布时间线节点导不出视频** | 状态 `success` 但产物是单张 PNG（抓最后一格）；`node quote` 报 `This node type does not support generation` | 用本地 ffmpeg 或剪映 |
 | **`node quote` 对音频/视频节点返回空** | `items:[{}]`、`totalMaxCredit:None`，拿不到价格 | 只有图片节点能报价；音频/视频要跑一次才知道 |

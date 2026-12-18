@@ -58,6 +58,9 @@ def main():
                          "叠在 xfade 之后、format 之前——即推拉与溶解都算完再上字，"
                          "字幕不会被溶解带偏。例：layers/s1.png@2.85:5.34")
     ap.add_argument('--out', default='build/成片.mp4')
+    ap.add_argument('--draft', action='store_true',
+                    help='快速迭代档：推拉不做 3× 上采样（1× 直接 zoompan），快一个数量级。'
+                         '验排期/字幕/颜色用 draft，**全片正式档只跑一次**。')
     a = ap.parse_args()
 
     pics = [parse(p) for p in a.pic]
@@ -102,10 +105,16 @@ def main():
                 z, x, y = f"{1+amp}", f"(iw-iw/zoom)*on/{n-1}", cy
             else:
                 raise SystemExit(f"  ✗ --kb 不认 '{mode}'（可用 in/out/panL/panR/none）")
-            # 3× 上采样消顿挫：1080 直接 zoompan 位移标准差 0.56，3× 后 0.16
-            fl.append(f"[{i}:v]scale=3240:5760:flags=lanczos,"
-                      f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s=2160x3840:fps={a.fps},"
-                      f"scale=1080:1920:flags=lanczos,setsar=1,settb=1/{a.fps}[p{i}]")
+            if a.draft:
+                # 草稿：1× 直接 zoompan，位移有取整顿挫，但看排期/叠层足够
+                fl.append(f"[{i}:v]scale=1080:1920:flags=bicubic,"
+                          f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s=1080x1920:fps={a.fps},"
+                          f"setsar=1,settb=1/{a.fps}[p{i}]")
+            else:
+                # 3× 上采样消顿挫：1080 直接 zoompan 位移标准差 0.56，3× 后 0.16
+                fl.append(f"[{i}:v]scale=3240:5760:flags=lanczos,"
+                          f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s=2160x3840:fps={a.fps},"
+                          f"scale=1080:1920:flags=lanczos,setsar=1,settb=1/{a.fps}[p{i}]")
     for i in range(len(offs)):
         src = f'p{i}' if i == 0 else f'x{i}'
         dst = f'x{i+1}' if i < len(offs) - 1 else 'vb'
@@ -115,6 +124,9 @@ def main():
     for j, spec in enumerate(a.layer):
         f, span = spec.rsplit('@', 1)
         st, en = span.split(':')
+        if float(st) > 600 or float(en) > 600:
+            raise SystemExit(f"  ✗ --layer {spec}：时间单位是【秒】不是毫秒！"
+                             f"（--narr 才是毫秒）传秒值，或写 @{float(st)/1000:.2f}:{float(en)/1000:.2f}")
         ins += ['-loop', '1', '-framerate', str(a.fps), '-t', f'{TOTAL:.3f}', '-i', f]
         idx = ins.count('-i') - 1
         nxt = f'ly{j}'
