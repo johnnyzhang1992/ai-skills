@@ -131,6 +131,11 @@ if __name__ == '__main__':
     f.add_argument('--lines', nargs='+', required=True, help='按原文自然换行的各行')
     f.add_argument('--out', default='base/full_card.png')
     f.add_argument('--ink', action='store_true', help='墨字白晕，亮底必用')
+    f.add_argument('--title-size', type=int, default=96, help='尾帧标题字身，默认 96；长诗可降到 84')
+    f.add_argument('--line-size', type=int, default=52, help='正文字身，默认 52；20+ 行的歌行体降到 40 左右')
+    f.add_argument('--line-gap', type=int, default=0, help='行间额外空隙，默认 0（行距=字身）')
+    f.add_argument('--stanza-after', type=int, nargs='*', default=[],
+                   help='在第几行（从 1 数）后加段间空隙，如 --stanza-after 5 10 18')
     a = ap.parse_args()
     os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)
     if a.mode == 'cover':
@@ -138,5 +143,9 @@ if __name__ == '__main__':
           title_size=a.title_size, bright=a.bright, ink=a.ink, line_top=a.line_top,
           shadow_alpha=a.shadow_alpha, shadow_blur=a.shadow_blur, stroke=a.stroke)
     else:
-        rows = [(a.title, 96, 0), (a.author, 46, 64)] + [(t, 52, 104 if i == 0 else 0) for i, t in enumerate(a.lines)]
+        rows = [(a.title, a.title_size, 0), (a.author, 46, 64)]
+        for i, t in enumerate(a.lines):
+            # gap 画在本行之前；「第 N 行后分段」＝本行 0-based 下标 i==N 时加空隙
+            gap = 104 if i == 0 else a.line_gap + (40 if i in a.stanza_after else 0)
+            rows.append((t, a.line_size, gap))
         hcenter(a.src, rows, a.out, ink=a.ink)
