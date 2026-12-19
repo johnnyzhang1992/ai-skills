@@ -243,3 +243,16 @@ git 报 `nothing to commit` 才发现。
 **改法：朝向明确的载体（车、船、骑马人）宁可写静止**——"篷车停在路边不动，
 马低头甩尾跺蹄，车轮不滚动"，动感交给行人、落叶、幌子这些无方向元素。
 真需要车马移动，用首尾帧把起止构图钉死（f3→f4 的马渐远就是这么成的）。
+
+
+## i2v 下载件"声明帧率≠实际帧率"，xfade 图偶发死锁（2026-12-19《秋思》v1）
+
+同一张画布下的 i2v 产物，有的 r_frame_rate=60/1 而实际只有 24fps 稀疏帧
+（avg_frame_rate 24.1、time_base 1/15360）。喂进 assemble.py 的 xfade 链后
+**同样命令有的跑 12s 完成、有的 98% CPU 空转 10 分钟不退出**——非确定性死锁，
+且 timeout 杀 shell 会留孤儿 ffmpeg 继续吃 CPU，后续运行互相干扰，看起来像"图有毒"。
+
+排查路径：`ffprobe -show_entries stream=r_frame_rate,avg_frame_rate,nb_frames` 两个帧率不一致即中招。
+**修法：合成前把该段重包成 CFR**——
+`ffmpeg -fflags +genpts -i v.mp4 -r 24 -c:v libx264 -crf 16 -preset fast -c:a copy v-fix.mp4`。
+先 `pkill -f ffmpeg` 清孤儿再测，否则误判。
