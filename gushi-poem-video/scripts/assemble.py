@@ -21,6 +21,15 @@ def dur(f):
     except Exception: return None
 
 
+def has_audio(f):
+    """i2v 出的视频（seedance 等）常无音轨，直接取 [i:a] 会让 ffmpeg 报
+    'Stream map ... matches no streams'。取音频前先探一次。"""
+    o = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a',
+                        '-show_entries', 'stream=index', '-of', 'csv=p=0', f],
+                       capture_output=True, text=True).stdout.strip()
+    return bool(o)
+
+
 def env(keys):
     """键值对 → 分段线性插值的 ffmpeg 表达式"""
     def seg(i):
@@ -141,7 +150,7 @@ def main():
     n_pic = len(pics); n_vid = len([p for p in pics if dur(p[0])])
     vi = 0; shift = 0
     for i, (p, _) in enumerate(pics):
-        if dur(p) is None: continue
+        if dur(p) is None or not has_audio(p): continue   # 无声视频段跳过，交给静音源兜底
         st = offs[i - 1] if i >= 1 else 0.0
         fl.append(f'[{i}:a]atrim=0:{LEN[i]:.3f},asetpts=PTS-STARTPTS,aresample=44100,'
                   f'adelay={int(st*1000)}|{int(st*1000)}[sv{vi}]')

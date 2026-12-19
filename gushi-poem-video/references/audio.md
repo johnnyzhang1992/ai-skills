@@ -73,6 +73,10 @@
 | **纯旁白** | `seed_audio_v1` + `text-reading` + **时间码** | 2 | 已有独立环境声轨 |
 | **旁白＋场景音一次出** | `seed_audio_v1` + `omni-dubbing`，prompt 里写场景＋音效＋台词 | 2–4 | 短片，想省一条轨 |
 | **只要干净朗读** | `seedtts3` | 2 | 不需要时间码时 |
+
+> ⚠ `--scenario` 是 `seed_audio_v1` 的必填项，**`seedtts3` 反而拒收**
+> （传了报 `The selected TTS model does not support the requested scenario`，
+> 2026-12-19《秋思》实测）——建 seedtts3 节点只带 `--voice-id --prompt`。
 | **配乐** | `seed_music_1.0` | **6 / 30 秒** | 需要旋律情绪底 |
 | **具象音效** | iMovie 素材库 ＋ ffmpeg 包络 | **0** | 风、雨、雪、犬吠、马嘶 |
 
