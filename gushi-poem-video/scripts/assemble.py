@@ -190,7 +190,9 @@ def main():
     chain = '[sfx]' + ('[amb]' if a.amb else '') + ''.join(f'[n{j}]' for j in range(len(nars)))
     n_in = 1 + (1 if a.amb else 0) + len(nars)
     fl.append(f'{chain}amix=inputs={n_in}:duration=longest:normalize=0,'
-              f'loudnorm=I=-16:TP=-2:LRA=11,atrim=0:{TOTAL}[aout]')
+              # ⚠ 尾帧卡是静态图无音轨，amix duration=longest 只到最后一个有声段，
+              #   atrim 不会往外扩 → 音频轨比视频短。apad 补静音到满时长再裁。
+              f'apad,atrim=0:{TOTAL},loudnorm=I=-16:TP=-2:LRA=11[aout]')
     for f, s in nars: pass
 
     os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)
