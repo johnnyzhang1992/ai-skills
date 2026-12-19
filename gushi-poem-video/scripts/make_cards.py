@@ -32,7 +32,8 @@ def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
     base = darken(src, bright, 0.88, 0.8)        # 只压 1/3，保住灯海/主体
     ts = title_size
     cols = [(title, 190, ts, ts + 8, 200)]
-    ar = 398 if ts <= 120 else 398 + (ts - 108)
+    # 作者列与标题列的视觉间隙：定稿原为 ~124px，用户嫌远（2026-12-19《茅屋》），砍半到 62
+    ar = 190 + ts + 62
     if dynasty:
         # 朝代小字在上（46/52 顶250），姓名在下（62/68 顶372），同一竖列，不加括号
         cols += [(dynasty, ar, 46, 52, 250), (author, ar, 62, 68, 372)]
@@ -42,7 +43,8 @@ def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
         # 三条安全线取最严的：9:16 底部 UI ≤1536 ／ 3:4 裁切 ≤1427 ／ 左下时长角标 ≤1287
         parts = [x for x in re.split(r'[，、；]', line) if x.strip()]
         if len(parts) > 1:
-            # 对句拆两列，列距 23（字幕定稿值）；竖排从右往左读，第一句在右列。
+            # 对句拆多列（最多 3 列），列距 103；竖排从右往左读，第一句在最右列。
+            parts = parts[:3]
             # 封面诗句在**左下**（单列定稿 right=880 → x=120），不是右侧！
             n = max(len(x) for x in parts)
             # 末字墨迹高不是 size——楷体含下空，实测约 1.4×size
@@ -54,7 +56,7 @@ def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
                 top = line_top
             # 竖排从右往左读：第一句必须在右列。整块左缘仍贴 x=120（单列定稿 right=880），
             # 所以第二句占 right=880（最左），第一句占 right=777（它右边）。
-            for i, x in enumerate(reversed(parts[:2])):
+            for i, x in enumerate(reversed(parts)):
                 cols.append((x, 880 - i * 103, 80, 88, top))
         else:
             cols.append((line, 880, 80, 88, 800))
