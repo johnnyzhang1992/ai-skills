@@ -298,7 +298,7 @@ def main():
         print(f"小字最长列末字底 y={max(ends)}（占高 {max(ends)/H*100:.1f}%）")
     print(f"主体顶端 y≈{m} → 小字{'✓ 避开' if max(ends) < m else '✗ 撞上，缩字号或上移'}")
     print(f"最左一列右边缘 x={cs[-1][3]}，需 ≥130（视频号按钮压右侧约 8%）"
-          f" → {'✓' if cs[-1][3] - max(f.getbbox(c)[2]-f.getbbox(c)[0] for f in [kaiti(a.sub_size)] for c in cols[-1]) >= 130 else '⚠ 太靠边'}")
+          f" → {'✓' if not cols else ('✓' if cs[-1][3] - max(f.getbbox(c)[2]-f.getbbox(c)[0] for f in [kaiti(a.sub_size)] for c in cols[-1]) >= 130 else '⚠ 太靠边')}")
 
 
 if __name__ == "__main__":
