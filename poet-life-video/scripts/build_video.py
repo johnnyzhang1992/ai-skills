@@ -289,8 +289,13 @@ def main():
                     "给了就叠在推拉之上，卡片不再被 zoompan 带偏")
     ap.add_argument("--draft", action="store_true",
                     help="草稿：跳过 3× 上采样与逐帧推拉，veryfast 编码，快一个数量级")
-    ap.add_argument("--info", default="info", help="带信息层的图目录（优先于 --panels）")
+    ap.add_argument("--info", default=None, help="带信息层的图目录（优先于 --panels）。"
+                    "⚠ 与 --layers 同用会双重叠字：给了 --layers 又没显式给 --info 时，"
+                    "自动改用 --panels 原图（2026-12-20《王维》实测：默认 info/ 烘字图＋透明层=字幕出现两遍）")
     a = ap.parse_args()
+    if a.info is None:
+        # 防呆：--layers 走透明叠层时，底图必须用无字原图，否则信息出现两遍
+        a.info = "info" if (not a.layers and os.path.isdir("info")) else a.panels
 
     with open(a.storyboard, encoding="utf-8") as f:
         story = yaml.safe_load(f)
