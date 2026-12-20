@@ -175,7 +175,8 @@ def main():
         sstep = ssz + max(8, int(ssz * 0.22))
         ft = kaiti(a.size)
         tw = max(ft.getbbox(c)[2] - ft.getbbox(c)[0] for c in a.title)
-        sx_right = min(W - 56, W - a.right + tw + 34 + ssz)
+        # 右缘留白：56 太贴边（2026-12-20《王维》用户反馈），加倍到 112
+        sx_right = min(W - 112, W - a.right + tw + 34 + ssz)
         fs = kaiti(ssz)
         for grp in [g for g in a.series.split("|") if g]:
             w = max(fs.getbbox(ch)[2] - fs.getbbox(ch)[0] for ch in grp)
