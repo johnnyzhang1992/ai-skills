@@ -29,6 +29,12 @@ def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
     诗句含「，」时自动拆两列（对句），列距 23；并按字数反算 top，
     保证墨迹底 ≤1287（避开平台左下角时长角标）。
     """
+    # 硬校验：朝代+姓名混排进 --author 会落到 else 分支（顶256≈标题顶），
+    # 造成「作者偏上」——《登鹳雀楼》实测踩坑，用户三轮退回。规范只有一条路。
+    if dynasty is None and author and ('·' in author or '・' in author):
+        raise SystemExit('✗ --author 混入了间隔号（如「唐代·王之涣」）。'
+                         '必须分开传：--dynasty 唐代 --author 王之涣，'
+                         '否则走不到定稿坐标分支（朝代顶250/姓名顶372）。见 references/subtitle-cover.md 封面定稿坐标表。')
     base = darken(src, bright, 0.88, 0.8)        # 只压 1/3，保住灯海/主体
     ts = title_size
     cols = [(title, 190, ts, ts + 8, 200)]
