@@ -100,9 +100,25 @@ ffmpeg 会**真的去解码**那 13 条图像流，白耗近十分钟。叠层�
 
 ## 渲染路线 B：HyperFrames（2026-12-24《王维》实测）
 
-同一份 `storyboard.yaml` + `--timings`，换 headless Chrome 逐帧渲染。**默认仍走路线 A**；
-以下场景用 B：要实时预览（`cd build/hf && npx -y hyperframes preview` 拖时间轴看信息层位置）、
-推拉段多且长（路线 A 要 3× 上采样、正式档约 10 分钟）、要批量一诗人一工程。
+同一份 `storyboard.yaml` + `--timings`，换 headless Chrome 逐帧渲染。
+**《诗人传》这种片（88–160 s、13–19 屏、大半屏是推拉段）——有 Node 就优先用 B**：
+正式档从约 10 分钟降到 2 分钟，还能实时预览调信息层位置。没装 Node / 要交剪映 / 体积敏感时走 A。
+
+### 怎么选 A / B（按视频情况）
+
+| 视频 / 环境情况 | 选 | 为什么 |
+|---|---|---|
+| 片长 ≥ 100 s、屏数 ≥ 13（《王维》157s 19 屏） | **B** | A 正式档约 10 分钟；B **2 分钟**（4 worker+静止帧去重） |
+| 推拉段多/长（`zoom` 里 in/out 过半，或单屏 ≥ 8 s） | **B** | A 要 3× 上采样（3240×5760）压 zoompan 抖动；B 连续 GPU 变换 |
+| 要**多轮**调信息层位置/排期（这技能常态） | **B** | `hyperframes preview` 实时拖时间轴；A 只能 `--draft` 重渲再抽帧 |
+| 要批量（一组诗人/多版） | **B** | 一诗人一工程，可并行；支持 batch/Lambda |
+| 片长 ≤ 60 s 的短片、只出一次不改 | **A** | 一条 ffmpeg 命令，零依赖 |
+| 本机没装 Node 22.19+ / chrome-headless-shell | **A** | 一次性安装：Node 包 + 105MB shell（国内走 npmmirror，见 `gushi-poem-video/references/pitfalls.md`） |
+| 要交剪映素材包 | **A** | 剪映流程只认 ffmpeg 产物 |
+| 体积/上传带宽敏感 | **A**；或 B 加 `--crf 22~24` | 《王维》发布版 107MB vs B crf19 183MB（约 1.7–1.9×） |
+
+**工作流**：排期/信息层未定 → A `--draft`（22 秒出片看排期）或 B `hyperframes preview` 交互调；
+定稿出片按上表选——两路吃同一份 storyboard 与 timings，可互相对照（SSIM 0.964–0.985，时间/字幕/响度逐位一致）。
 
 ```bash
 cd <诗人目录>
@@ -121,7 +137,7 @@ cd <诗人目录>
 | 信息层 | `overlay enable=between(t,b0,b1)` | 同一个 `info-layers/<id>.png`，`data-start=bounds[i]`、`data-duration=b1−b0`（默认硬切，`--layer-fade` 可淡入淡出） |
 | 尾 | `tpad clone` + `fade=t=out:st=total−0.9` | 末镜 `data-duration` 加 `--tail` + `#fadeout` 黑幕 tween 0→1（同一时刻） |
 | 音频 | 整段 `--narr-file` 或逐镜 `adelay+amix+afade+alimiter`（无 loudnorm） | **仍调 `build_video.py --audio-only`**（同一链）；`--loudnorm -15` 可选，对齐发布版 −14.8 LUFS |
-| 实测《王维》157.4s | 正式档约 10 分钟 | **2 分钟**（4 worker+静止帧去重），8 个时间点抽帧一致，−14.8 LUFS 一致 |
+| 实测《王维》157.4s | 正式档约 10 分钟；draft 22 秒 | **2 分钟**（4 worker+静止帧去重），8 个时间点抽帧一致，SSIM 0.964–0.985，−14.8 LUFS 一致 |
 | 体积 | 发布版 107MB（crf18+封面） | 183MB（crf19；别用 HyperFrames 默认 crf16→200MB+） |
 | 依赖 | 只要 ffmpeg | Node 22.19+、FFmpeg、钉版本 chrome-headless-shell（国内走 npmmirror，见 gushi-poem-video/references/assembly.md） |
 

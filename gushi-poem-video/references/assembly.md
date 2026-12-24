@@ -10,10 +10,30 @@
 | 预览 | 只能 `--draft` 渲染再抽帧 | `npx -y hyperframes preview` 浏览器实时拖时间轴；`hyperframes check` 跑布局/静段/对比度 lint |
 | 音频 | 自带 ducking + amb + narr + loudnorm | **仍调 `assemble.py --audio-only`** 出 `mix.m4a`（so 响度逐位对齐）| 
 | 输出 | `build/成片.mp4`（crf18，默认） | `build/hf/成片-hf.mp4`（脚本默认 crf19；别用 HyperFrames 默认 crf16→200MB） |
-| 实测 46.24s·12 段·10 字幕层 | 几分钟（draft 几秒） | **40s**（4 worker + 静止帧去重），误差：抽 6 帧与原片肉眼无差；−15.8 LUFS 完全一致 |
+| 实测 46.24s·12 段·10 字幕层 | 几分钟（draft 几秒） | **40s**（4 worker + 静止帧去重），抽 6 帧对照肉眼无差；−15.8 LUFS 完全一致 |
+| 体积（同一条 46s 片） | 67 MB（crf18） | 126.6 MB（crf19），**约 1.7–1.9×**；交付前可给 `--crf 22~24` 压体积 |
+| 画质关系 | 参照片 | SSIM 0.964–0.985；静止帧锐度不变（edge-std 42.1 vs 42.34）；运动帧的 edge 能量略低是 A 的 3× lanczos 重采样副作用，**肉眼无差** |
 | 依赖 | 只要 ffmpeg | Node 22.19+、FFmpeg、**钉版本的 chrome-headless-shell**（一次性装，见 pitfalls） |
 
-**选择**：默认用 A（零依赖、快、体积小）；当推拉段多/长、要预览、要字层动效、要批量一诗一工程时用 B。两者产出可互相比对（同一份排期参数保证画面切点一字不差）。
+### 怎么选 A / B（按视频情况）
+
+**先看两个数**：`片长 > 60 s` 或 `推拉段 ≥ 3 段（或总推拉时长 > 15 s）` → **B**；否则 **A**。
+再按下表加分/否决：
+
+| 视频 / 环境情况 | 选 | 为什么 |
+|---|---|---|
+| 片长 ≥ 100 s、屏数 ≥ 13 | **B** | A 正式档约 10 分钟（《王维》157s）；B 只要 2 分钟，且不用为草稿/正式分两套参数 |
+| 推拉段多/长（≥3 段，或单段 ≥6 s，或总推拉时长 ≥15 s） | **B** | A 必须 3× 上采样才不抖；B 连续 GPU 变换天然平滑 |
+| 要**多轮**调排期/字幕位置/字层窗口 | **B** | `hyperframes preview` 实时拖时间轴；A 只能 `--draft` 重渲再抽帧 |
+| 要批量（多首诗、一诗多版） | **B** | 一工程一 HTML，可并行/批量；支持 Lambda |
+| 要字层淡入、额外 GSAP 动效、3D/WebGL | **B** | A 只有 overlay 硬切与 5 种 kb |
+| 片长 ≤ 60 s 且推拉 ≤ 2 段、只出一次不改 | **A** | 一条 ffmpeg，零依赖，几分钟收工 |
+| 本机没装 Node 22.19+ / chrome-headless-shell | **A** | 一次性要装 Node 包 + 下 105MB shell（国内走 npmmirror，见 pitfalls） |
+| 要交剪映素材包 | **A** | 剪映流程只认 ffmpeg 产物 |
+| 体积/上传带宽敏感 | **A**；或 B 加 `--crf 22~24` | B 同 crf 体积大 1.7–1.9× |
+
+**工作流建议**：排期验证阶段统一用 `assemble.py --draft`（9–20 秒，只看排期/字层颜色）或 B 的 `hyperframes preview`；
+定稿出片再按上表选 A 或 B —— 两路吃同一份参数，可互相对照验收（切点、字幕窗口、响度逐位一致）。
 
 **B 的内部映射**（改 `build/hf/index.html` 时要知道）：
 - 每段一个 `<img|video class="scene clip">`，`data-start` = `offs[i-1]`（首段 0），`data-duration` = 段长 + `trans`（末段不加），入场 GSAP `opacity 0→1` `trans` 秒叠化（= xfade fade）；

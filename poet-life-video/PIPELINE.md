@@ -121,7 +121,7 @@ build_video.py storyboard.yaml \
   --layers info-layers --info sheets --out <成片>.mp4
 ```
 
-**可选路线 B（HyperFrames，同一份排期）**——要实时预览调信息层位置、或嫌 zoompan 推拉不够顺时：
+**路线 B（HyperFrames，同一份排期）**——片长 ≥100 s / 屏数 ≥13 / 推拉段过半 / 要多轮调信息层或有 Node 环境时优先用 B（2 分钟 vs 约 10 分钟）；片长 ≤60 s、没 Node、要交剪映或体积敏感用 A。判据表见 `references/video-spec.md`。命令：
 
 ```bash
 cd <诗人目录>

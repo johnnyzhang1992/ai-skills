@@ -129,7 +129,7 @@ SK=~/.workbuddy/skills/poet-life-video; cd "$SK"
   --timings narr_shots.json --narr-file narr/念白V1.mp3 \
   --layers info-layers --info sheets --out build/成片.mp4
 
-# 合成 · 路线 B（可选，HyperFrames：同一排期，可预览、推拉更顺）
+# 合成 · 路线 B（HyperFrames：同一排期，可预览、推拉更顺；片长≥100s/屏≥13/推拉多→优先 B，其余 A）
 cd <诗人目录>
 ~/ai-skills/poet-life-video/.venv/bin/python3 \
   ~/ai-skills/poet-life-video/scripts/plan_to_hyperframes.py storyboard.yaml \

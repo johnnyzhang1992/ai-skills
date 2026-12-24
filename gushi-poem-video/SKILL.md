@@ -200,6 +200,7 @@ python3 ~/.agents/skills/gushi-poem-video/scripts/plan_to_hyperframes.py \
 - **音频不走浏览器**：脚本内部调 `assemble.py --audio-only` 出 `mix.m4a`（同一套 ducking＋环境声＋旁白＋`loudnorm I=-16`），所以响度跟路线 A **逐位对齐**（实测都是 −15.8 LUFS）。**别把 loudnorm/ducking 搬进 HyperFrames**，它不内置。
 - 画面映射：叠化＝GSAP opacity（时长 `--trans`）；`in` 1.0→1+amp / `out` 反向 / `panL·panR` 横移 ±W·amp/2；幅度公式与 `assemble.py` 同一条；`none` 带 `data-hold`（否则 lint 报 `dead_stretch`）。
 - `--layer` 默认**硬切**（技能定稿）；要字层淡入用 `--layer-fade 0.2`。
+- **怎么选 A/B**：`片长 > 60 s` 或 `推拉 ≥ 3 段 / 总推拉 > 15 s` 或 要多轮调排期 → **B**；片长 ≤ 60 s 且推拉少、只出一次、没装 Node/Chrome、要交剪映、体积敏感 → **A**。完整决策清单与实测数据见 `references/assembly.md` 顶部。
 - **环境一次性准备**（踩坑记录见 `references/pitfalls.md`）：`npx -y hyperframes render` 内置的 chrome-headless-shell 自动下载走 Google（~100KB/s，105MB 要 25 分钟），要从 npmmirror 手动下同版本 zip，解压后 `export HYPERFRAMES_BROWSER_PATH=<…>/chrome-headless-shell`；装一次全项目复用。脚本会自动探测 `~/.cache/hyperframes/chrome/…` 与 `HYPERFRAMES_BROWSER_PATH`。
 - 实测（《归园田居·其一》46.24s·12 段·10 字幕层·24fps）：**40s 渲染完成**（4 worker＋静止帧去重），抽 6 个时间点与原 `成片.mp4` 对照肉眼无差；crf19 126MB vs 原 crf18 67MB。
 - 词条纪律不变：**字幕仍是 `make_layers.py` 的透明 PNG 叠层**（那套坐标/字体/描影是返工换的定稿值），`--kb` 对烤字段（封面/尾帧）仍必须 `none`；尾帧 ≤2s 等规则同样适用。
