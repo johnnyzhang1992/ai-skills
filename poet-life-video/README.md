@@ -30,6 +30,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 需要 `ffmpeg`（合成那一步）。出图可走即梦 CLI 或千问/万相 HTTP API，二者都不必填。
+可选：**Node 22.19+ 与 chrome-headless-shell**（路线 B HyperFrames 渲染）；不装也能走路线 A。
 
 ## 流程
 
@@ -51,7 +52,7 @@ pages.yaml ──plan_video──▶ storyboard.yaml ──出图──▶ sheet
 | 5 信息层 | `stamp_info storyboard.yaml` | 角标／右上竖排／底部卡片，产出透明叠层 |
 | 6 念白 | `make_narr storyboard.yaml narr_full` | 整段一次生成（2 积分），带同音字替换 |
 | 7 对齐 | `align_shots narr_085.mp3 --map narr_full.map.json` | silencedetect 段 → 镜，边界单调 DP |
-| 8 合成 | `build_video ... --draft` | 草稿 22 秒；正式加 3× 上采样约 10 分钟 |
+| 8 合成 | `build_video ... --draft` | 草稿 22 秒；正式加 3× 上采样约 10 分钟。路线 B：`plan_to_hyperframes.py ... --render`（2 分钟，可 `hyperframes preview` 预览） |
 
 ## 三条硬规则
 
@@ -83,7 +84,7 @@ pages.yaml ──plan_video──▶ storyboard.yaml ──出图──▶ sheet
 | `references/image-style.md` | 9:16 下每格形状、出图三条、定妆分档、多格提示词组装法 |
 | `references/subtitle.md` | **信息层样式规范**（角标／竖排／卡片七节，含豆腐块字符表） |
 | `references/narration.md` | 语速分文体、整段生成与对齐、引诗三规则、多音字、电平 |
-| `references/video-spec.md` | 时间轴数学、渲染提速、wan 跑通记录、封面卡片参数 |
+| `references/video-spec.md` | 时间轴数学、渲染提速（含路线 B HyperFrames）、wan 跑通记录、封面卡片参数 |
 | `references/open-questions.md` | 已定与待定 |
 
 ## 出图通道

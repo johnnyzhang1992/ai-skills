@@ -97,3 +97,34 @@ add_cover_credits.py 封面.png --out 封面-题字.png \
 
 给字幕/信息层预留 13 路 `-loop 1 -t 全时长` 输入但滤镜里不用，
 ffmpeg 会**真的去解码**那 13 条图像流，白耗近十分钟。叠层用单帧 PNG 直接 `-i` 即可。
+
+## 渲染路线 B：HyperFrames（2026-12-24《王维》实测）
+
+同一份 `storyboard.yaml` + `--timings`，换 headless Chrome 逐帧渲染。**默认仍走路线 A**；
+以下场景用 B：要实时预览（`cd build/hf && npx -y hyperframes preview` 拖时间轴看信息层位置）、
+推拉段多且长（路线 A 要 3× 上采样、正式档约 10 分钟）、要批量一诗人一工程。
+
+```bash
+cd <诗人目录>
+~/ai-skills/poet-life-video/.venv/bin/python3 \
+  ~/ai-skills/poet-life-video/scripts/plan_to_hyperframes.py storyboard.yaml \
+  --timings narr_shots.json --narr-file narr/念白V1.mp3 \
+  --layers info-layers --info sheets --loudnorm -15 --check     # 生成 build/hf/ 工程 + lint
+# 看过 lint 再：…… --render   → build/hf/成片-hf.mp4（--crf 19 默认）
+```
+
+| 项 | 路线 A `build_video.py` | 路线 B `plan_to_hyperframes.py` |
+|---|---|---|
+| 时间轴 | `compute_timeline()` | **同一函数**（import build_video.plan） |
+| 溶解 | `xfade`，offset=offsets[i-1] | `<img class="scene clip">` + GSAP opacity 0→1，`--trans` 秒 |
+| 推拉 | `zoompan` 3× 上采样 | GSAP scale：`in 1.00→1.06` / `out 1.10→1.00` / `none` 静止+`data-hold` |
+| 信息层 | `overlay enable=between(t,b0,b1)` | 同一个 `info-layers/<id>.png`，`data-start=bounds[i]`、`data-duration=b1−b0`（默认硬切，`--layer-fade` 可淡入淡出） |
+| 尾 | `tpad clone` + `fade=t=out:st=total−0.9` | 末镜 `data-duration` 加 `--tail` + `#fadeout` 黑幕 tween 0→1（同一时刻） |
+| 音频 | 整段 `--narr-file` 或逐镜 `adelay+amix+afade+alimiter`（无 loudnorm） | **仍调 `build_video.py --audio-only`**（同一链）；`--loudnorm -15` 可选，对齐发布版 −14.8 LUFS |
+| 实测《王维》157.4s | 正式档约 10 分钟 | **2 分钟**（4 worker+静止帧去重），8 个时间点抽帧一致，−14.8 LUFS 一致 |
+| 体积 | 发布版 107MB（crf18+封面） | 183MB（crf19；别用 HyperFrames 默认 crf16→200MB+） |
+| 依赖 | 只要 ffmpeg | Node 22.19+、FFmpeg、钉版本 chrome-headless-shell（国内走 npmmirror，见 gushi-poem-video/references/assembly.md） |
+
+**改 `build/hf/index.html` 时注意**：`window.__timelines["main"] = tl` 必须存在且 `paused:true`
+（HyperFrames 靠 `tl.seek(t)` 取帧，墙钟 CSS animation 不可用）；静止段加 `data-hold` 否则 lint 报 `dead_stretch`；
+每个 clip 要有 `id` 否则报 `studio_missing_editable_id`；GSAP 用 `templates/gsap.min.js`（别用 CDN）。

@@ -102,7 +102,7 @@ description: "诗人生平·竖屏解说视频。输入一位诗人或一组诗�
 | 4 | 出整幅 9:16 插画 | ◐ 画幅已定；一页一格已验证到 `--check`，出图待实测 |
 | 5 | 信息层排版 | ✓ `scripts/stamp_info.py`，规范见 `references/subtitle.md` |
 | 6 | 写稿 → TTS | ◐ 音色/倍速/引诗规则已定，见 `references/narration.md` |
-| 7 | 合成 | ◐ 时间轴数学已验证，渲染是桩 |
+| 7 | 合成 | ✓ 路线 A `build_video.py`（ffmpeg）；可选路线 B `plan_to_hyperframes.py`（HyperFrames，Chrome 渲染） |
 
 ## 命令
 
@@ -123,6 +123,21 @@ SK=~/.workbuddy/skills/poet-life-video; cd "$SK"
 
 # 排期
 .venv/bin/python3 -m scripts.build_video build/x/storyboard.yaml --plan-only
+
+# 合成 · 路线 A（默认，ffmpeg）
+.venv/bin/python3 -m scripts.build_video storyboard.yaml \
+  --timings narr_shots.json --narr-file narr/念白V1.mp3 \
+  --layers info-layers --info sheets --out build/成片.mp4
+
+# 合成 · 路线 B（可选，HyperFrames：同一排期，可预览、推拉更顺）
+cd <诗人目录>
+~/ai-skills/poet-life-video/.venv/bin/python3 \
+  ~/ai-skills/poet-life-video/scripts/plan_to_hyperframes.py storyboard.yaml \
+  --timings narr_shots.json --narr-file narr/念白V1.mp3 \
+  --layers info-layers --info sheets --loudnorm -15 --check      # 生成工程 + lint
+cd <诗人目录>
+~/ai-skills/poet-life-video/.venv/bin/python3 \
+  ~/ai-skills/poet-life-video/scripts/plan_to_hyperframes.py storyboard.yaml ... --render   # build/hf/成片-hf.mp4
 ```
 
 ## 硬规则

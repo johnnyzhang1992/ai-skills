@@ -22,7 +22,7 @@
 2 | **每帧信息层**（角标／竖排／卡片，三块齐全） | `info/`＋`info-layers/` | `stamp_info.py` | 0 |
 3 | **尾卡·纪年卡** | `cards/尾1-纪年.png` | `make_endcards.py` | 0 |
 4 | **尾卡·作品卡** | `cards/尾2-作品.png` | `make_endcards.py` | 0 |
-5 | **成片** | `<诗人>-诗人生平.mp4` | `build_video.py` | 0 |
+5 | **成片** | `<诗人>-诗人生平.mp4` | `build_video.py`（路线 A）／`plan_to_hyperframes.py`（路线 B） | 0 |
 6 | **发布物料** | `发布文案.md`＋`贴片文案.md` | 手写 | 0 |
 > 另需留档：`prompts/`（每镜提示词）、`sheets/resources.json`（图源溯源）、`narr_*`（双稿＋对照表）、`PROGRESS.md`（状态账本）。
 
@@ -121,6 +121,29 @@ build_video.py storyboard.yaml \
   --layers info-layers --info sheets --out <成片>.mp4
 ```
 
+**可选路线 B（HyperFrames，同一份排期）**——要实时预览调信息层位置、或嫌 zoompan 推拉不够顺时：
+
+```bash
+cd <诗人目录>
+~/ai-skills/poet-life-video/.venv/bin/python3 \
+  ~/ai-skills/poet-life-video/scripts/plan_to_hyperframes.py storyboard.yaml \
+  --timings narr_shots.json --narr-file narr/念白V1.mp3 \
+  --layers info-layers --info sheets --loudnorm -15 --render
+# 先 --check 看 lint；输出 build/hf/成片-hf.mp4（默认 crf19，别用默认 16：体积翻三倍）
+```
+
+- 音频仍由 `build_video.py --audio-only` 出：整段音轨或逐镜 `amix+afade+alimiter` 与路线 A 同一链；
+  `--loudnorm -15` 可对齐发布版响度（《王维》发布版 −14.8 LUFS），不给则保持 build_video 原始电平（−10.2）。
+- 画面：溶解=GSAP opacity（`offsets[i-1]` 起、`--trans` 时长，中点落字同 `bounds`）；
+  推拉 `in 1.00→1.06 / out 1.10→1.00 / none 静止`（`data-hold`）；`info-layers/<id>.png` 按 `bounds[i]..bounds[i+1]` 硬切；
+  末镜延长 `--tail`（等价 tpad clone）后黑幕 `0→1` 淡出 0.9s。
+- 依赖：Node 22.19+ 与钉版本的 chrome-headless-shell（**国内走 npmmirror 手动下，别让 CLI 自动下载**——
+  踩坑记录见 `../gushi-poem-video/references/assembly.md` 顶部与 `pitfalls.md`；一次性装好放
+  `~/.cache/hyperframes/chrome/chrome-headless-shell/`，脚本会自动探测）。
+- 实测《王维》157.4s·19 屏·16 信息层·24fps：**2 分钟渲完**（原 ffmpeg 正式档约 10 分钟），
+  8 个时间点抽帧与原 `成片-发布.mp4` 对照一致，响度 −14.8 LUFS 一致（加 `--loudnorm -15`）；
+  crf19 183MB（原发布版 107MB）。`templates/gsap.min.js` 随技能入库，渲染不依赖 CDN。
+
 - 推拉：前段 in（越登越高）→ 转折处 out → 结尾静止；`s3↔s12` 之类**同机位互文**
 - 尾卡：`make_endcards.py` 出「纪年卡 + 作品卡」，各 3s
 - 封面：`add_cover_credits.py` 题字（亮底用 `--ink` 墨字，暗底/要求白字则默认白字+黑描影）+ `--bio` 底部信息卡
@@ -138,6 +161,7 @@ build_video.py storyboard.yaml \
 ├── info/ info-layers/     压平预览 / 透明叠层
 ├── cards/                 尾1-纪年.png、尾2-作品.png
 ├── narr/                  念白 mp3 + narr_v1.txt / _tts.txt / _map.json
+├── build/hf/              路线 B HyperFrames 工程（index.html+plan.json+assets+成片-hf.mp4）
 ├── narr_shots_final.json  对齐表
 ├── 过程稿/                02-分镜与配音文案.md 等中间稿
 ├── 发布文案.md / 贴片文案.md
@@ -165,6 +189,9 @@ build_video.py storyboard.yaml \
 | 坑 | 后果 | 修法 |
 |---|---|---|
 `build_video --info` 默认值 `info`（烘好字的预览图）与 `--layers info-layers` 同用 | **每条信息出现两遍**（用户抓包：s1b 字幕重叠），且烘底层被 zoompan 带偏 | 脚本防呆：给了 `--layers` 未显式 `--info` 时自动退回 `--panels` 原图（c1c952c） |
+`build_video.py` 逐镜旁白路（无 `--narr-file`）amix 没接输入标签 | 残留 bug：ffmpeg 报 `adelay:default has output 0 (a1) unconnected`，逐镜旁白合成直接失败 | 2026-12-24 补 `[a{i}]` 前缀标签（`render()` 与 `audio_only()` 同修） |
+`build_video --audio-only` 没有 `--loudnorm` | 发布版 −14.8 LUFS，HF 直出 −10.2 LUFS 偏响 4.6dB | 加 `--loudnorm -15`（`plan_to_hyperframes.py` 透传）；不给则保持 build_video 原始电平 |
+HyperFrames 路线末镜块没延 `--tail` | 最后 1.2s 变全黑、只剩声音（原版是 tpad clone 定格+淡出） | 末镜 `data-duration` 加 `--tail`；`#fadeout` 在 `total−0.9` 淡出 |
 `add_cover_credits --bio-wrap` 默认 0 = 不折行 | 简介卡冲出画面左缘 | 必传 `--bio-wrap 820`（≈卡宽-内边距）；脚本无 cols 时自检 IndexError 也已修（17549f9） |
 封面 series 列（诗人传 其三）右缘留白硬编码 56px | 用户反馈太贴边 | 加倍到 112px，已进常量（adb6d4a） |
 整篇旁白拼成一串送 TTS | 镜与镜之间没气口，语音连成坨 | 送稿**每镜一段、段间空行**；破折号改句号（narration.md） |

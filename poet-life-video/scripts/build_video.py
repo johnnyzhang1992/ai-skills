@@ -174,6 +174,50 @@ def seg_filter(i, dur, zoom, fps, trans, draft=False):
             f"scale=1080:1920:flags=lanczos,format=yuv420p,settb=1/{fps}[v{i}]")
 
 
+def audio_only(story, tl, a):
+    """只出混音 m4a（HyperFrames 路线：画面交浏览器渲染，音频仍走这里）。
+
+    与 render() 的两条音频路完全同链：
+      · --narr-file：整段音轨直接 apad 到全时长；
+      · 逐镜 narr/<id>.mp3：bounds[i]+0.30 起播 → amix → afade → alimiter。
+    唯一差别：时长补到 tl['total'] + --tail（与视频端的 tpad/trim 后的总长一致）。
+    """
+    tail = getattr(a, "tail", 0.0) or 0.0
+    total = tl["total"] + tail
+    its = items(story)
+    os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
+    ln = getattr(a, "loudnorm", None)
+    af = f",loudnorm=I={ln}:TP=-2:LRA=11" if ln is not None else ""
+    if a.narr_file:
+        cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", a.narr_file,
+               "-af", f"apad=whole_dur={total:.3f}{af}",
+               "-c:a", "aac", "-b:a", "192k", "-ar", "44100", a.out]
+    else:
+        narr = [os.path.join(a.narr, f"{it['id']}.mp3") for it in its]
+        have = [i for i, x in enumerate(narr) if os.path.exists(x)]
+        if not have:
+            sys.exit("没有任何旁白音频（narr/ 里找不到 <镜号>.mp3，也没给 --narr-file）")
+        args, fc = [], []
+        for idx, i in enumerate(have):
+            args += ["-i", narr[i]]
+            ms = int((tl["bounds"][i] + 0.30) * 1000)
+            fc.append(f"[{idx}:a]aformat=channel_layouts=stereo,adelay={ms}|{ms}[a{i}]")
+        fc.append(("".join(f"[a{i}]" for i in have) + "amix=inputs=%d:normalize=0:duration=longest,apad,atrim=0:%.3f,"
+                  "afade=t=in:st=0:d=0.4,afade=t=out:st=%.3f:d=0.9,"
+                  "alimiter=limit=0.50:level=disabled"
+                  + (f",loudnorm=I={ln}:TP=-2:LRA=11" if ln is not None else "")
+                  + "[amix]") % (len(have), total, max(0.0, total - 1.0)))
+        cmd = ["ffmpeg", "-y", "-loglevel", "error"] + args + [
+            "-filter_complex", ";".join(fc), "-map", "[amix]",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "44100", a.out]
+    print(f"混音 {a.out}（总长 {total} s · "
+          f"{'整段音轨 ' + a.narr_file if a.narr_file else '逐镜旁白'}）")
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit("ffmpeg 混音失败：\n" + r.stderr[-1500:])
+    return a.out
+
+
 def render(story, tl, a):
     """storyboard + 素材 → 成片。图取 info/（带信息层），没有就退回 sheets/。"""
     fps = int(story.get("video", {}).get("fps", 24))
@@ -255,7 +299,8 @@ def render(story, tl, a):
             ms = int((tl["bounds"][i] + 0.30) * 1000)
             fc.append(f"[{nf + have.index(i)}:a]aformat=channel_layouts=stereo,"
                       f"adelay={ms}|{ms}[a{i}]")
-        fc.append("amix=inputs=%d:normalize=0:duration=longest,apad,atrim=0:%.3f,"
+        fc.append("".join(f"[a{i}]" for i in have) +
+                  "amix=inputs=%d:normalize=0:duration=longest,apad,atrim=0:%.3f,"
                   "afade=t=in:st=0:d=0.4,afade=t=out:st=%.3f:d=0.9,"
                   "alimiter=limit=0.50:level=disabled[amix]"
                   % (len(have), tl["total"], max(0.0, tl["total"] - 1.0)))
@@ -292,6 +337,10 @@ def main():
     ap.add_argument("--info", default=None, help="带信息层的图目录（优先于 --panels）。"
                     "⚠ 与 --layers 同用会双重叠字：给了 --layers 又没显式给 --info 时，"
                     "自动改用 --panels 原图（2026-12-20《王维》实测：默认 info/ 烘字图＋透明层=字幕出现两遍）")
+    ap.add_argument("--audio-only", action="store_true",
+                    help="只出混音 m4a（HyperFrames 路线：plan_to_hyperframes.py 调它）")
+    ap.add_argument("--loudnorm", type=float, default=None,
+                    help="audio-only 时给混音做 loudnorm（如 -15 对齐发布版；不给则保持 build_video 原始电平）")
     a = ap.parse_args()
     if a.info is None:
         # 防呆：--layers 走透明叠层时，底图必须用无字原图，否则信息出现两遍
@@ -324,6 +373,9 @@ def main():
 
     if a.plan_only:
         print(json.dumps(t, ensure_ascii=False))
+        return
+    if a.audio_only:
+        audio_only(story, t, a)
         return
     render(story, t, a)
 
