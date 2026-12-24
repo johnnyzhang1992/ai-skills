@@ -49,7 +49,7 @@
 
 | | 必需 |
 |---|---|
-| 系统 | `ffmpeg`（除 `poet-life-illustrations` 外都要）、`dreamina-canvas` CLI（除 `poet-lifeline` 外都要） |
+| 系统 | `ffmpeg`（除 `poet-life-illustrations` 外都要）、`dreamina-canvas` CLI（除 `poet-lifeline` 外都要）；可选 Node 22.19+ ＋ chrome-headless-shell（`gushi-poem-video` 路线 B：HyperFrames 渲染，可不装） |
 | Python | Pillow、PyYAML；`poet-lifeline` 额外要 **playwright**（装完跑 `python3 -m playwright install chromium`） |
 | 字体 | macOS 自带：`Songti.ttc`、`Kaiti.ttc`（在 AssetsV2 里，index 3 = Kaiti SC Bold） |
 | 音效 | `poet-life-video` / `gushi-poem-video` 的环境声取本机 **Final Cut Pro 音效库**（0 成本） |

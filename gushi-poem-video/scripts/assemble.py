@@ -54,6 +54,8 @@ def main():
     ap.add_argument('--pic', nargs='+', required=True)
     ap.add_argument('--narr', nargs='+', required=True)
     ap.add_argument('--amb'); ap.add_argument('--amb-vol', type=float, default=0.62)
+    ap.add_argument('--amb-fade', type=float, default=3.0,
+                    help='声床结尾淡出时长；环境声要带进尾帧卡时压到 0.5–1（2026-12-24《夜雨寄北》）')
     ap.add_argument('--sfx-vol', type=float, default=0.30, help='旁白期间视频音效的系数')
     ap.add_argument('--sfx-hi', type=float, default=0.85, help='旁白间隙视频音效的系数')
     ap.add_argument('--trans', type=float, default=0.4)
@@ -67,6 +69,8 @@ def main():
                          "叠在 xfade 之后、format 之前——即推拉与溶解都算完再上字，"
                          "字幕不会被溶解带偏。例：layers/s1.png@2.85:5.34")
     ap.add_argument('--out', default='build/成片.mp4')
+    ap.add_argument('--audio-only', action='store_true',
+                    help='只出混音 m4a（HyperFrames 路线：画面交浏览器渲染，音频仍用同一套 ducking+loudnorm）')
     ap.add_argument('--draft', action='store_true',
                     help='快速迭代档：推拉不做 3× 上采样（1× 直接 zoompan），快一个数量级。'
                          '验排期/字幕/颜色用 draft，**全片正式档只跑一次**。')
@@ -83,9 +87,15 @@ def main():
     NW = [(s, round(s + (dur(f) or 0), 3)) for f, s in nars]
     print(f"  offset {offs}\n  段长   {[round(x,2) for x in LEN]}\n  成片   {TOTAL} s")
 
+    if a.audio_only:
+        audio_only(pics, nars, LEN, offs, TOTAL, NW, a)
+        return
+
     ins, fl = [], []
     for i, (p, _) in enumerate(pics):
-        mode = a.kb[i] if i < len(a.kb) else 'none'
+        kbv = a.kb[i] if i < len(a.kb) else 'none'
+        mode, _, amp_ov = kbv.partition(':')   # 支持 out:0.10 显式幅度（标题屏定稿 1.10→1.00，
+        amp_ov = amp_ov or None                # 不受段长公式钳制，2026-12-22《独坐敬亭山》补）
         # ⚠ 推拉段只能喂【一帧】：若用 -loop 1 -t 喂 72 帧，
         #   zoompan d=72 会对每帧再产 72 帧 → 72×72，3 秒段变成 218 秒。
         if mode != 'none' and dur(p) is None:
@@ -99,7 +109,7 @@ def main():
                       f'fps={a.fps},settb=1/{a.fps}[p{i}]')
         else:
             # 幅度按段长给（技能：3.4s→0.04–0.05，7.7s→0.08）
-            amp = round(min(0.09, max(0.03, 0.045 * LEN[i] / 3.4)), 4)
+            amp = float(amp_ov) if amp_ov else round(min(0.09, max(0.03, 0.045 * LEN[i] / 3.4)), 4)
             n = max(2, int(round(LEN[i] * a.fps)))
             step = round(amp / (n - 1), 6)          # 步长铺满整段，别早早被钳住
             cx = "iw/2-(iw/zoom/2)"
@@ -181,7 +191,7 @@ def main():
     if a.amb:
         ins += ['-i', a.amb]
         fl.append(f'[{ai}:a]atrim=0:{TOTAL},asetpts=PTS-STARTPTS,volume={a.amb_vol},'
-                  f'afade=t=in:st=0:d=2.0,afade=t=out:st={TOTAL-3.0:.3f}:d=3.0[amb]')
+                  f'afade=t=in:st=0:d=2.0,afade=t=out:st={TOTAL-a.amb_fade:.3f}:d={a.amb_fade}[amb]')
         ai += 1
     base = ai
     for j, (f, s) in enumerate(nars):
@@ -208,6 +218,67 @@ def main():
     json.dump({'offs': offs, 'total': TOTAL, 'narr_windows': NW},
               open(os.path.join(os.path.dirname(a.out) or '.', 'timeline.json'), 'w'),
               ensure_ascii=False, indent=1)
+
+
+def audio_only(pics, nars, LEN, offs, TOTAL, NW, a):
+    """只出混音（m4a）。与视频路同一套：视频音效 ducking → 环境声 → 旁白 → loudnorm。
+    与 main() 的音频链等价，但没有 --layer 输入、没有画面 filtergraph。"""
+    ins, fl = [], []
+    for p, _ in pics:
+        ins += ['-i', p]
+    n_pic = len(pics)
+    vi = 0
+    for i, (p, _) in enumerate(pics):
+        if dur(p) is None or not has_audio(p):
+            continue
+        st = offs[i - 1] if i >= 1 else 0.0
+        fl.append(f'[{i}:a]atrim=0:{LEN[i]:.3f},asetpts=PTS-STARTPTS,aresample=44100,'
+                  f'adelay={int(st * 1000)}|{int(st * 1000)}[sv{vi}]')
+        vi += 1
+    shift = 0
+    if vi == 0:
+        ins += ['-f', 'lavfi', '-t', f'{TOTAL:.3f}', '-i', 'anullsrc=r=44100:cl=stereo']
+        sil = len([x for x in ins if x == '-i']) - 1
+        fl.append(f'[{sil}:a]atrim=0:{TOTAL:.3f},asetpts=PTS-STARTPTS[sv0]')
+        vi = 1
+        shift = 1
+    K = [(0.0, a.sfx_hi)]
+    for s, e in NW:
+        K += [(round(max(s - 0.25, 0), 3), a.sfx_hi), (round(s, 3), a.sfx_vol),
+              (round(e, 3), a.sfx_vol), (round(min(e + 0.25, TOTAL), 3), a.sfx_hi)]
+    K = sorted(set([x for x in K if x[0] <= TOTAL]))
+    if K[0][0] > 0:
+        K = [(0.0, a.sfx_hi)] + K
+    if K[-1][0] < TOTAL:
+        K = K + [(TOTAL, a.sfx_hi)]
+    expr = env(K)
+    assert expr.count('(') == expr.count(')'), 'duck 包络括号不平衡'
+    fl.append(''.join(f'[sv{j}]' for j in range(vi)) +
+              f'amix=inputs={vi}:duration=longest:normalize=0,volume=eval=frame:volume=\'{expr}\','
+              f'afade=t=out:st={TOTAL - 1.2:.3f}:d=1.2[sfx]')
+    ai = n_pic + shift
+    if a.amb:
+        ins += ['-i', a.amb]
+        fl.append(f'[{ai}:a]atrim=0:{TOTAL},asetpts=PTS-STARTPTS,volume={a.amb_vol},'
+                  f'afade=t=in:st=0:d=2.0,afade=t=out:st={TOTAL - a.amb_fade:.3f}:d={a.amb_fade}[amb]')
+        ai += 1
+    for j, (f, s) in enumerate(nars):
+        ins += ['-i', f]
+        fl.append(f'[{ai + j}:a]aresample=44100,adelay={int(s * 1000)}|{int(s * 1000)}[n{j}]')
+    chain = '[sfx]' + ('[amb]' if a.amb else '') + ''.join(f'[n{j}]' for j in range(len(nars)))
+    n_in = 1 + (1 if a.amb else 0) + len(nars)
+    fl.append(f'{chain}amix=inputs={n_in}:duration=longest:normalize=0,'
+              f'apad,atrim=0:{TOTAL},loudnorm=I=-16:TP=-2:LRA=11[aout]')
+
+    os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)
+    if os.path.exists(a.out):
+        os.remove(a.out)
+    r = subprocess.run(['ffmpeg', '-y', '-v', 'error', *ins, '-filter_complex', ';'.join(fl),
+                        '-map', '[aout]', '-vn', '-c:a', 'aac', '-b:a', '192k', a.out],
+                       capture_output=True, text=True)
+    print('  stderr:', r.stderr[:400] or '（无）')
+    if os.path.exists(a.out):
+        print(f"  ✓ {a.out}  {dur(a.out):.2f} s  {os.path.getsize(a.out) / 1048576:.1f} MB")
 
 
 if __name__ == '__main__':

@@ -1,5 +1,28 @@
 # 本地合成
 
+## 两条渲染路线（2026-12-24 实测）
+
+| | 路线 A `assemble.py` | 路线 B `plan_to_hyperframes.py` |
+|---|---|---|
+| 引擎 | ffmpeg 单命令：`zoompan` + `xfade` + `overlay` | headless Chrome 逐帧截图 + FFmpeg 编码 |
+| 参数 | `--pic --narr --amb --layer --kb --trans --fps` | **完全相同**（可直接 `$(cat assemble_args.txt)`） |
+| 推拉 | zoompan 有取整抖动；正式档必须 3× 上采样（3240×5760），慢 | GSAP `scale/x`，Chrome GPU 变换天然平滑，无需上采样 |
+| 预览 | 只能 `--draft` 渲染再抽帧 | `npx -y hyperframes preview` 浏览器实时拖时间轴；`hyperframes check` 跑布局/静段/对比度 lint |
+| 音频 | 自带 ducking + amb + narr + loudnorm | **仍调 `assemble.py --audio-only`** 出 `mix.m4a`（so 响度逐位对齐）| 
+| 输出 | `build/成片.mp4`（crf18，默认） | `build/hf/成片-hf.mp4`（脚本默认 crf19；别用 HyperFrames 默认 crf16→200MB） |
+| 实测 46.24s·12 段·10 字幕层 | 几分钟（draft 几秒） | **40s**（4 worker + 静止帧去重），误差：抽 6 帧与原片肉眼无差；−15.8 LUFS 完全一致 |
+| 依赖 | 只要 ffmpeg | Node 22.19+、FFmpeg、**钉版本的 chrome-headless-shell**（一次性装，见 pitfalls） |
+
+**选择**：默认用 A（零依赖、快、体积小）；当推拉段多/长、要预览、要字层动效、要批量一诗一工程时用 B。两者产出可互相比对（同一份排期参数保证画面切点一字不差）。
+
+**B 的内部映射**（改 `build/hf/index.html` 时要知道）：
+- 每段一个 `<img|video class="scene clip">`，`data-start` = `offs[i-1]`（首段 0），`data-duration` = 段长 + `trans`（末段不加），入场 GSAP `opacity 0→1` `trans` 秒叠化（= xfade fade）；
+- 推拉幅度仍用同一条公式 `min(0.09, max(0.03, 0.045*段长/3.4))`（`mode:amp` 可显式覆盖）；
+- 字幕层 `data-start/duration` 取 `@起:止`，**默认硬切**（`--layer-fade 0.2` 才淡入淡出）；
+- 静止段（kb=none）加 `data-hold`；脚本会给所有 clip 写稳定 `id`（否则 lint 报 `studio_missing_editable_id`）；
+- GSAP 用 `templates/gsap.min.js`（本地文件，**不要 CDN**：jsdelivr 在国内会 Connection reset）；
+- `window.__timelines["main"] = tl` 且 `paused:true` —— HyperFrames 靠 `tl.seek(t)` 逐帧取，**墙钟 CSS animation 不可用**。
+
 ## ⚡ 图到成片的快路径（2026-12-18 实测，别再用正式档迭代）
 
 **正式档一次几分钟，draft 一次 9 秒（23s 片·6 图·4 层字幕·3 段推拉）。**

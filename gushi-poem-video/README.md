@@ -27,6 +27,8 @@ ln -sfn ~/ai-skills/gushi-poem-video ~/.workbuddy/skills/gushi-poem-video
 ```
 
 需要 `ffmpeg`、`Pillow`，以及已登录的 `dreamina-canvas` CLI。
+可选：**Node 22.19+ 与 chrome-headless-shell**（路线 B HyperFrames 渲染，见 `references/assembly.md` 顶部）。
+不装也能走路线 A；`templates/gsap.min.js` 已随技能入库，渲染不依赖 CDN。
 
 ## ⛔ 第一铁律
 
@@ -50,7 +52,7 @@ ln -sfn ~/ai-skills/gushi-poem-video ~/.workbuddy/skills/gushi-poem-video
 | 5 建节点取图 | `references/pitfalls.md` | `canvas.py` |
 | 6 音频 | **`references/audio.md`** | `measure_audio.py` |
 | 7 字幕封面尾帧 | `references/subtitle-cover.md` | `make_layers.py`、`make_cards.py` |
-| 8 合成 | `references/assembly.md` | `assemble.py` |
+| 8 合成 | `references/assembly.md` | `assemble.py`（路线 A，ffmpeg）／`plan_to_hyperframes.py`（路线 B，HyperFrames） |
 | 交剪映 | `references/jianying.md` | — |
 
 ## 三条最值钱的教训

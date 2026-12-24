@@ -72,6 +72,7 @@
 ├── base/                 卡片底图
 ├── layers/               透明字幕叠层
 ├── cover/                封面 PNG
-├── build/                成片
+├── build/                成片（A 路线：成片.mp4 / timeline.json）
+│   └── hf/               路线 B：HyperFrames 工程（index.html+plan.json+assets+成片-hf.mp4）
 └── 剪映素材/              交付剪映时的 16 个文件
 ```

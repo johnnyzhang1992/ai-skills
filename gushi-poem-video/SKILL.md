@@ -76,7 +76,7 @@ description: >-
 | 5 | **用户先点基线帧（4 分）→ 看过点头 → 再点五帧（每帧 4 分）** → 按 `createdAt` 排序下载 → 八查 | 用户决定 | `canvas.py dl`、`check.py` |
 | 6 | **先问模型与音色（闸门 A）**，再出旁白 ＋ 环境声 | 2–6 ⚠ | `measure_audio.py` |
 | 7 | **先问封面三件事（见下），再出封面、尾帧、字幕** | **0** | `make_cards.py`、`make_layers.py` |
-| 8 | **先跑 `preflight.py` 对账时间戳** → 合成（或打包交剪映）。形态 A 的「推拉」在这步兑现，`--kb` 每段给 in/out/panL/panR/none | 0 | **`preflight.py`**、`assemble.py` |
+| 8 | **先跑 `preflight.py` 对账时间戳** → 合成（或打包交剪映）。形态 A 的「推拉」在这步兑现，`--kb` 每段给 in/out/panL/panR/none。渲染引擎二选一：**A** `assemble.py` 单条 ffmpeg；**B** `plan_to_hyperframes.py`（同一份参数，Chrome 渲染，推拉更顺、可预览，见下） | 0 | **`preflight.py`**、`assemble.py`、**`plan_to_hyperframes.py`** |
 
 ## 两个必问闸门
 
@@ -182,6 +182,28 @@ iMovie 素材库环境声 0 分，自己铺。
 | `references/jianying.md` | 交付剪映的清单与三条必须交代的话 |
 | `references/pitfalls.md` | 工具坑（node edit 静默重置、durationSeconds、时间线导不出…） |
 
+## 合成路线 B：HyperFrames（同排期换渲染器）
+
+**什么时候用**：推拉段多且长（zoompan 抖动只有上 3× 上采样才压得住、渲染慢）、想**实时预览**调排期（`hyperframes preview` 浏览器里拖时间轴）、想在字幕层上加淡入/动效、要批量一诗一工程。
+**什么时候不用**：用户机器上没有 Node 22.19+ / Chrome、要交付剪映素材包、只跑一次不重渲（路线 A 一条 ffmpeg 命令更快更省事）。
+
+```bash
+# 先照旧 preflight.py 对账；然后一条命令（吃原来的 assemble_args.txt）
+python3 ~/.agents/skills/gushi-poem-video/scripts/plan_to_hyperframes.py \
+  $(cat assemble_args.txt) --amb narr/amb-bed.mp3 --check          # 生成工程 + lint
+# 看过 lint 再渲染（第一次 --remix 混一次即可，之后重用 build/hf/assets/audio/mix.m4a）
+python3 ~/.agents/skills/gushi-poem-video/scripts/plan_to_hyperframes.py \
+  $(cat assemble_args.txt) --amb narr/amb-bed.mp3 --render
+```
+
+- 输出：`build/hf/index.html`（人类/agent 可读可改）、`build/hf/成片-hf.mp4`（默认 **crf 19**；HyperFrames 默认 crf16 会到 200MB，别用它）。
+- **音频不走浏览器**：脚本内部调 `assemble.py --audio-only` 出 `mix.m4a`（同一套 ducking＋环境声＋旁白＋`loudnorm I=-16`），所以响度跟路线 A **逐位对齐**（实测都是 −15.8 LUFS）。**别把 loudnorm/ducking 搬进 HyperFrames**，它不内置。
+- 画面映射：叠化＝GSAP opacity（时长 `--trans`）；`in` 1.0→1+amp / `out` 反向 / `panL·panR` 横移 ±W·amp/2；幅度公式与 `assemble.py` 同一条；`none` 带 `data-hold`（否则 lint 报 `dead_stretch`）。
+- `--layer` 默认**硬切**（技能定稿）；要字层淡入用 `--layer-fade 0.2`。
+- **环境一次性准备**（踩坑记录见 `references/pitfalls.md`）：`npx -y hyperframes render` 内置的 chrome-headless-shell 自动下载走 Google（~100KB/s，105MB 要 25 分钟），要从 npmmirror 手动下同版本 zip，解压后 `export HYPERFRAMES_BROWSER_PATH=<…>/chrome-headless-shell`；装一次全项目复用。脚本会自动探测 `~/.cache/hyperframes/chrome/…` 与 `HYPERFRAMES_BROWSER_PATH`。
+- 实测（《归园田居·其一》46.24s·12 段·10 字幕层·24fps）：**40s 渲染完成**（4 worker＋静止帧去重），抽 6 个时间点与原 `成片.mp4` 对照肉眼无差；crf19 126MB vs 原 crf18 67MB。
+- 词条纪律不变：**字幕仍是 `make_layers.py` 的透明 PNG 叠层**（那套坐标/字体/描影是返工换的定稿值），`--kb` 对烤字段（封面/尾帧）仍必须 `none`；尾帧 ≤2s 等规则同样适用。
+
 ## 脚本
 
 | 脚本 | 用途 |
@@ -193,7 +215,8 @@ iMovie 素材库环境声 0 分，自己铺。
 | `scripts/measure_audio.py` | 旁白时长／每字／电平；句界切分（**判据看静音本身宽度**） |
 | `scripts/check_prompts.py` | **扫生成的提示词，把历期踩过的坑变成自动报错**：比例数字、空引用「按角色卡」、元话语、留白词、袍色冲突、段落重复、多人未分段、天气假设、字数。写完 prompt 必跑 |
 | `scripts/preflight.py` | **合成前三层时间戳对账**：节点→本地（画布上又生成过）、本地内部（封面/尾帧是否晚于其源帧）、成片 vs 全部输入。防"烘进图里的东西悄悄过期" |
-| `scripts/assemble.py` | ffmpeg 一条命令合成：画面**推拉横移**（`--kb`）＋叠化＋透明字幕层（`--layer`）＋三层音频＋响度 |
+| `scripts/assemble.py` | ffmpeg 一条命令合成：画面**推拉横移**（`--kb`）＋叠化＋透明字幕层（`--layer`）＋三层音频＋响度。`--audio-only` 只出混音 m4a（给路线 B 供音频） |
+| `scripts/plan_to_hyperframes.py` | **路线 B**：吃与 `assemble.py` 完全相同的 `--pic/--narr/--layer/--kb/--trans/--fps`（可直接喂 `assemble_args.txt`），生成 HyperFrames 工程（GSAP 推拉/叠化＋PNG 字幕层＋混音），`--check` 过 lint，`--render` 出 `build/hf/成片-hf.mp4` |
 | `templates/拼提示词.py` | 共享块（画风/朝代钉/人物/禁项）＋ N 份帧内容的骨架 |
 
 ## 成本参考（实测）
@@ -234,6 +257,8 @@ iMovie 素材库环境声 0 分，自己铺。
 - 不在没问的情况下自己定封面用哪帧、定音频用哪个模型音色。
 - 不在未验锚点的情况下铺全组。
 - 不用差值法抠字幕层。
+- 不把 ducking/loudnorm 搬进 HyperFrames —— 音频只由 `assemble.py --audio-only` 出。
+- 不用 HyperFrames 默认 crf16 交付（200MB）；用脚本默认 crf19。
 - 不把字幕交给剪映的文字工具（它没有 Kaiti SC Bold，字形对不上）。
 - 不用固定像素框跨分辨率比锐度（框住的是不同区域，得出的百分比是假的）。
 

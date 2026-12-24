@@ -273,3 +273,29 @@ git 报 `nothing to commit` 才发现。
 两道防线：
 1. 替换脚本必须 `assert old in s`（我写了 assert 的那次就抓到了，没写的那次就漏了）；
 2. **node edit 之后必须 `node show` 回读**，比对关键句在不在、字数对不对——`edit ok` 只代表请求成功，不代表内容变了。
+
+## HyperFrames 路线 B 的坑（2026-12-24《归园田居·其一》实测）
+
+- **chrome-headless-shell 自动下载会卡死渲染**：`npx -y hyperframes render` 首次会从
+  `storage.googleapis.com` 下固定版本（当时 CLI 0.10.68 钉 `158.0.8127.107`，105MB），
+  国内实测只有 ~100KB/s → 25 分钟，期间终端只印 `Waiting for another hyperframes process…` / 超时。
+  **修法**：从 npmmirror 手动下**同版本** zip（6.7 秒）：
+  `curl -L -o chs.zip https://cdn.npmmirror.com/binaries/chrome-for-testing/158.0.8127.107/mac-arm64/chrome-headless-shell-mac-arm64.zip`
+  → 解压 → `export HYPERFRAMES_BROWSER_PATH="…/chrome-headless-shell-mac-arm64/chrome-headless-shell"`。
+  版本号看 `~/.npm/_npx/*/node_modules/hyperframes/dist/chunk-*.js` 里的 `CHROME_VERSION`
+  （或跑 `hyperframes browser ensure --help` 的版本提示）；版本不对会被 `PINNED_SHELL_DIGESTS` 拒绝，
+  走 `HYPERFRAMES_BROWSER_PATH` 可绕过 digest 校验。
+- **超时被 kill 会留下悬挂渲染锁**：`~/.cache/hyperframes/.chrome-staging-*` / `.chrome.install.lock`、
+  `.hyperframes/video-state-lock`。下次渲染会无限等「另一个 hyperframes 进程」。直接 `pkill -f hyperframes` 再删锁。
+- **`npx hyperframes init` 会停在交互式提示不退出**（项目已生成）；脚本/CI 里加 `--non-interactive`。
+- **`hyperframes check` 的三个常见报错**：
+  `dead_stretch`（静止 >3s：给静止段加 `data-hold`）；
+  `studio_missing_editable_id`（每个带 data-start 的 audio/img/video 都要 `id`）；
+  `text_below_floor`（文字 <28px：纯图叠层无此问题，HTML 文字要注意）。
+- **默认画质 crf16 → 46s 成片 200MB**（原 ffmpeg crf18 是 67MB）。交付用 `--crf 19`（126MB）或更高；
+  注意 HyperFrames 渲染完**没有 loudnorm**，所以音频必须由 `assemble.py --audio-only` 出，
+  别在 HTML 里摆 21 个 voice clip（那样响度 −9.9 LUFS，比目标 −16 响 6dB）。
+- **别用 CDN 的 GSAP**：jsdelivr 在本机会 `curl: (35) Connection reset`。用 `templates/gsap.min.js`；
+  `npx hyperframes render` 本身也需要 `npx -y`（首次装包要能访问 npm）。
+- **校验要同数据源**：`assemble_args.txt` 与 `build_plan.json` 可能是**不同版本**（《归园田居·其一》里前者是实际成片的 46.3s 排期，
+  `build_plan.json` 是一份未渲染的 52.5s 重排）；直接喂 `$(cat assemble_args.txt)` 才不会对错时间轴。
