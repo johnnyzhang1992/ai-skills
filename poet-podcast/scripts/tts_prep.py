@@ -137,10 +137,24 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('src')
     ap.add_argument('--model', default='seedtts3')
+    ap.add_argument('--sub', action='append', default=[],
+                    help="本期专用替换「原:送稿」，如 --sub 春朝:春昭。"
+                         "2026-12-25 刘禹锡期加：多音字表是全局的，"
+                         "「春朝zhāo」「玄都观guàn」「唱和hè」这类只在特定诗题出现的读音，"
+                         "进全局表会误伤别期，用本参数逐期声明。")
     a = ap.parse_args()
     raw = open(a.src, encoding='utf-8').read()
     txt = strip_md(raw)
     chg = []
+
+    # 0) 本期专用替换（--sub 原:送稿）
+    for pair in a.sub:
+        if ':' not in pair:
+            continue
+        o, r = pair.split(':', 1)
+        if o in txt:
+            chg.append((o, r, '--sub 本期声明'))
+            txt = txt.replace(o, r)
 
     # 1) 年份：4 位或 3 位数字后跟「年」
     def year_sub(m):

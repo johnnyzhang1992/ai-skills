@@ -24,14 +24,19 @@ def find_font():
     raise SystemExit('找不到 Kaiti.ttc')
 
 
-def draw_center(d, cx, y, txt, size, font, fill, shadow, sa, blur_off):
+def draw_center(d, ov, cx, y, txt, size, font, fill, shadow, sa, blur_off, off=None, blur=None):
+    """先铺单向柔影（独立层+高斯模糊），再画字——顺序写反字会变黑（SKILL.md 警告）。
+    旧版是 8 向无模糊硬阴影（±6px），视觉上等于 6px 粗描边；2026-12-22 按文档定稿改单向柔影。"""
     f = ImageFont.truetype(font, size)
     w = d.textlength(txt, font=f)
     x = cx - w / 2
-    for dx in range(-blur_off, blur_off + 1, blur_off):
-        for dy in range(-blur_off, blur_off + 1, blur_off):
-            if dx or dy:
-                d.text((x + dx, y + dy), txt, font=f, fill=shadow + (sa,))
+    off = off or (max(2, blur_off), max(2, blur_off))
+    blur = blur if blur is not None else max(3, blur_off * 1.4)
+    from PIL import Image as _I, ImageFilter
+    sh = _I.new('RGBA', ov.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).text((x + off[0], y + off[1]), txt, font=f, fill=shadow + (sa,))
+    sh = sh.filter(ImageFilter.GaussianBlur(blur))
+    ov.alpha_composite(sh)
     d.text((x, y), txt, font=f, fill=fill)
 
 
@@ -58,13 +63,13 @@ def main():
     d = ImageDraw.Draw(ov)
     font = find_font()
 
-    draw_center(d, W / 2, a.top, a.name, a.name_size, font,
-                (252, 251, 247, 255), (10, 12, 20), 255, 6)
+    draw_center(d, ov, W / 2, a.top, a.name, a.name_size, font,
+                (252, 251, 247, 255), (10, 12, 20), 205, 6, off=(11, 11), blur=8)
     if a.line:
         n = len(a.line)
         ls = min(a.line_size, int((W - 160) / max(n, 1)))   # 单行不越界，超宽自动缩
-        draw_center(d, W / 2, a.top + a.name_size + 70, a.line, ls, font,
-                    (252, 251, 247, 255), (10, 12, 20), 235, 4)
+        draw_center(d, ov, W / 2, a.top + a.name_size + 70, a.line, ls, font,
+                    (252, 251, 247, 255), (10, 12, 20), 185, 4, off=(6, 6), blur=5)
     out = Image.alpha_composite(base, ov).convert('RGB')
     out.save(a.out)
     out.save(a.out.rsplit('.', 1)[0] + '.jpg', quality=88)
