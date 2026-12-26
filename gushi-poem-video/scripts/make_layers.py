@@ -104,10 +104,39 @@ def last_bottom(n, size=80, step=88, top=250):
     return top + step * (n - 1) + size
 
 
+
+def caption_layer(text, size=44, bottom=1650, pad=30, pad_v=20, radius=10,
+                  fill=(246, 241, 231, 224), ink=(42, 31, 20), maxw=900,
+                  W=1080, H=1920):
+    """底部横排旁白字幕卡：居中一行（超宽自动折两行），米白底＋墨字。
+    2026-12-25《酬乐天》信息版新增——诗用竖排常驻，散文旁白用这个跟读。
+    底缘默认 1650：平台右下有 8% 时长角标，居中窄卡从角标上方横过。"""
+    lay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    f = ImageFont.truetype(FONT, size, index=3)
+    # 折行：按 maxw 拆，最多两行
+    lines, cur = [], ''
+    for ch in text:
+        if f.getlength(cur + ch) > maxw and cur:
+            lines.append(cur); cur = ch
+        else:
+            cur += ch
+    if cur.strip():
+        lines.append(cur)
+    step = size + 12
+    tw = max(f.getlength(l) for l in lines)
+    bh = step * len(lines) + 2 * pad_v
+    x0 = (W - (tw + 2 * pad)) // 2
+    y0 = bottom - bh
+    d = ImageDraw.Draw(lay)
+    d.rounded_rectangle((x0, y0, x0 + tw + 2 * pad, bottom), radius=radius, fill=fill)
+    for i, l in enumerate(lines):
+        d.text(((W - f.getlength(l)) // 2, y0 + pad_v + i * step), l, font=f, fill=ink)
+    return lay
+
 if __name__ == '__main__':
     import argparse
     ap = argparse.ArgumentParser(description='画一层竖排字幕到透明 PNG')
-    ap.add_argument('--lines', nargs='+', required=True,
+    ap.add_argument('--lines', nargs='+',
                     help='文字[:右[:字身[:字距[:顶]]]]，右列在前。例：山一程:140:70:76:250')
     ap.add_argument('--plate', type=int, default=0)
     ap.add_argument('--stroke', type=float, default=0,
@@ -120,7 +149,18 @@ if __name__ == '__main__':
     ap.add_argument('--shadow-blur', type=int, default=7,
                     help='描影模糊半径，亮底要的是调小这个值（3），不是调大 alpha')
     ap.add_argument('--out', default='layer.png')
+    ap.add_argument('--caption', help='底部横排旁白字幕卡（居中，米白底＋墨字）')
+    ap.add_argument('--cap-size', type=int, default=44)
+    ap.add_argument('--cap-bottom', type=int, default=1650)
+    ap.add_argument('--cap-alpha', type=int, default=224, help='底卡不透明度，越小越透')
     a = ap.parse_args()
+    if a.caption:
+        caption_layer(a.caption, size=a.cap_size, bottom=a.cap_bottom,
+                      fill=(246, 241, 231, a.cap_alpha)).save(a.out)
+        print(f"  ✓ {a.out}  字幕卡「{a.caption[:12]}…」")
+        raise SystemExit(0)
+    if not a.lines:
+        raise SystemExit('给 --lines 或 --caption 之一')
     cols = []
     for s in a.lines:
         p = s.split(':')

@@ -299,3 +299,21 @@ git 报 `nothing to commit` 才发现。
   `npx hyperframes render` 本身也需要 `npx -y`（首次装包要能访问 npm）。
 - **校验要同数据源**：`assemble_args.txt` 与 `build_plan.json` 可能是**不同版本**（《归园田居·其一》里前者是实际成片的 46.3s 排期，
   `build_plan.json` 是一份未渲染的 52.5s 重排）；直接喂 `$(cat assemble_args.txt)` 才不会对错时间轴。
+## ffmpeg 吃 stdin 造成「假死超时」（2026-12-23《归园田居·其一》）
+
+不带 `-nostdin` 的 ffmpeg 在工具管道里会等键盘输入（'q' quit 交互），
+表现为 60s/300s 超时但没有任何报错——**合成、混音、抽帧全中招**。
+所有命令行 ffmpeg 一律 `-nostdin` ＋ `< /dev/null`；python 里 subprocess 传 `input=b''`。
+
+## 环境声素材先量长度和尾部 fade（2026-12-23/24）
+
+- `Crickets.mp3` 只有 9.4s（想要 18s）→ `-stream_loop N` 循环
+- `Hard Rain.caf` 9.6s 且**尾部自带大 fade-out**（9.6s 处电平 −40）→ 循环也救不了，换 `Rain Heavy Thunder.caf`（34s 全程 −21~−26 平稳）
+- 规矩：**任何环境声素材先 ffprobe 时长＋分段 volumedetect**，再决定循环/换源
+
+## assemble.py 的 xfade 是累积重叠——帧长要加回 0.4×转场数（2026-12-23《其一》）
+
+`off_i = off_{i-1} + LEN_{i-1} − T`，展开即 `off_i = ΣLEN(前) − T×i`。
+排帧长时若按 `off=ΣLEN−T`（只减一次）算，每帧比计划漂晚 0.4×i 秒——
+10 帧漂出 3.6s，句子漂出画面、字幕压到尾帧卡上。
+**每段 LEN = 目标干净间隔 + T**；排期脚本必须 assert 实际 offs == 计划（plan.py 模板已含）。

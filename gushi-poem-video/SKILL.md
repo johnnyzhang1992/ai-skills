@@ -216,7 +216,7 @@ python3 ~/.agents/skills/gushi-poem-video/scripts/plan_to_hyperframes.py \
 | `scripts/measure_audio.py` | 旁白时长／每字／电平；句界切分（**判据看静音本身宽度**） |
 | `scripts/check_prompts.py` | **扫生成的提示词，把历期踩过的坑变成自动报错**：比例数字、空引用「按角色卡」、元话语、留白词、袍色冲突、段落重复、多人未分段、天气假设、字数。写完 prompt 必跑 |
 | `scripts/preflight.py` | **合成前三层时间戳对账**：节点→本地（画布上又生成过）、本地内部（封面/尾帧是否晚于其源帧）、成片 vs 全部输入。防"烘进图里的东西悄悄过期" |
-| `scripts/assemble.py` | ffmpeg 一条命令合成：画面**推拉横移**（`--kb`）＋叠化＋透明字幕层（`--layer`）＋三层音频＋响度。`--audio-only` 只出混音 m4a（给路线 B 供音频） |
+| `scripts/assemble.py` | ffmpeg 一条命令合成：画面**推拉横移**（`--kb`）＋叠化＋透明字幕层（`--layer`）＋三层音频＋响度。`--audio-only` 只出混音 m4a（给路线 B 供音频）。**`--verify`**（2026-12-26 酬乐天叠字教训）：合成前断言同前缀层窗互斥＋旁白窗在界内，合成后对账时长（±0.15s）＋逐旁白窗 volumedetect 查无声——发版必开 |
 | `scripts/plan_to_hyperframes.py` | **路线 B**：吃与 `assemble.py` 完全相同的 `--pic/--narr/--layer/--kb/--trans/--fps`（可直接喂 `assemble_args.txt`），生成 HyperFrames 工程（GSAP 推拉/叠化＋PNG 字幕层＋混音），`--check` 过 lint，`--render` 出 `build/hf/成片-hf.mp4` |
 | `templates/拼提示词.py` | 共享块（画风/朝代钉/人物/禁项）＋ N 份帧内容的骨架 |
 

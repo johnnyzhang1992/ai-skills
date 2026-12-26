@@ -11,7 +11,7 @@
   · 字幕在溶解【中点】硬切，不做淡入淡出
   · duck 包络用键值对插值生成，assert 括号平衡（手写嵌套 if 出错只报 Invalid chars ')'）
 """
-import argparse, json, os, subprocess
+import argparse, json, os, re, subprocess
 
 
 def dur(f):
@@ -71,6 +71,11 @@ def main():
     ap.add_argument('--out', default='build/成片.mp4')
     ap.add_argument('--audio-only', action='store_true',
                     help='只出混音 m4a（HyperFrames 路线：画面交浏览器渲染，音频仍用同一套 ducking+loudnorm）')
+    ap.add_argument('--verify', action='store_true',
+                    help='合成前后自动验收（2026-12-26 酬乐天叠字教训）：'
+                         '①同前缀字幕层窗口不得重叠（q* 与 q*、c* 与 c* 各自互斥；'
+                         '不同类如诗柱×字幕卡可共存）②旁白窗不得超出总长 '
+                         '③产物时长 vs 计划 ±0.15s ④逐旁白窗 volumedetect 断言有声音。')
     ap.add_argument('--draft', action='store_true',
                     help='快速迭代档：推拉不做 3× 上采样（1× 直接 zoompan），快一个数量级。'
                          '验排期/字幕/颜色用 draft，**全片正式档只跑一次**。')
@@ -86,6 +91,25 @@ def main():
     TOTAL = round(cum, 2)
     NW = [(s, round(s + (dur(f) or 0), 3)) for f, s in nars]
     print(f"  offset {offs}\n  段长   {[round(x,2) for x in LEN]}\n  成片   {TOTAL} s")
+
+    if a.verify:
+        groups = {}
+        for spec in a.layer:
+            f, span = spec.rsplit('@', 1)
+            st, en = (float(x) for x in span.split(':'))
+            g = re.match(r'[A-Za-z]+', os.path.basename(f))
+            key = g.group(0).lower() if g else os.path.basename(f)
+            groups.setdefault(key, []).append((st, en, os.path.basename(f)))
+        for key, ws in groups.items():
+            ws.sort()
+            for (s1, e1, n1), (s2, e2, n2) in zip(ws, ws[1:]):
+                if s2 < e1 - 0.01:
+                    raise SystemExit(f"  ✗ verify: 同类层 {n1}({s1}–{e1}) 与 {n2}({s2}–{e2}) 窗口重叠——"
+                                     f"同位置两层会同屏叠字（酬乐天 q2/q3 事故同款）")
+        for s, e in NW:
+            if e > TOTAL + 0.3:
+                raise SystemExit(f"  ✗ verify: 旁白窗 {s}–{e} 超出成片总长 {TOTAL}")
+        print(f"  verify · 排期断言 ✓（{len(groups)} 组层窗互斥、{len(NW)} 旁白窗在界内）")
 
     if a.audio_only:
         audio_only(pics, nars, LEN, offs, TOTAL, NW, a)
@@ -215,6 +239,23 @@ def main():
     print('  stderr:', r.stderr[:400] or '（无）')
     if os.path.exists(a.out):
         print(f"  ✓ {a.out}  {dur(a.out):.2f} s  {os.path.getsize(a.out)/1048576:.1f} MB")
+        if a.verify:
+            d = dur(a.out)
+            flag = '✓' if abs(d - TOTAL) <= 0.15 else '✗ 偏差>0.15s（-shortest 切尾？）'
+            print(f"  verify · 时长 {d:.2f}s vs 计划 {TOTAL}s {flag}")
+            bad = []
+            for k, (s, e) in enumerate(NW):
+                t0, t1 = s + 0.05, min(e - 0.05, s + 1.2)
+                if t1 <= t0:
+                    continue
+                r2 = subprocess.run(['ffmpeg', '-nostdin', '-ss', str(t0), '-t', str(t1 - t0),
+                                     '-i', a.out, '-vn', '-af', 'volumedetect', '-f', 'null', '-'],
+                                    capture_output=True, text=True)
+                m = re.search(r'mean_volume: ([-\d.]+) dB', r2.stderr)
+                v = float(m.group(1)) if m else -91.0
+                if v < -22:
+                    bad.append((k, s, round(v, 1)))
+            print('  verify · 旁白窗 ' + ('全部有声 ✓' if not bad else f'✗ 无声窗 {bad}'))
     json.dump({'offs': offs, 'total': TOTAL, 'narr_windows': NW},
               open(os.path.join(os.path.dirname(a.out) or '.', 'timeline.json'), 'w'),
               ensure_ascii=False, indent=1)

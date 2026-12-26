@@ -44,6 +44,7 @@ def main():
     ap.add_argument('--model', default='high_aes_general_v50_flash',
                     help='默认 Seedream 5.0 Flash（1.5K＝3 分）；5.5 是 4 分'); ap.add_argument('--vmodel', default='seedance_2.0_mini')
     ap.add_argument('--mode', default='i2i', help='i2i（挂参考图）或 t2i（裸奔，不传 --ref）')
+    ap.add_argument('--ratio', default='9:16', help='画幅比例，默认 9:16；方图 1:1、长卷 21:9 要显式传（以前写死 9:16，2026-12-22 多建过一张 9:16 图）')
     a = ap.parse_args()
 
     if a.cmd == 'new':
@@ -57,11 +58,11 @@ def main():
         pr = open(a.prompt_file, encoding='utf-8').read()
         if a.cmd == 'image':
             args = ['node', 'create', 'image', '--project-id', a.project, '--title', a.title,
-                    '--mode', a.mode, '--model', a.model, '--ratio', '9:16',
+                    '--mode', a.mode, '--model', a.model, '--ratio', a.ratio,
                     '--resolution', a.resolution, '--count', '1', '--prompt', pr]
         else:
             args = ['node', 'create', 'video', '--project-id', a.project, '--title', a.title,
-                    '--mode', 'first_last_frame', '--model', a.vmodel, '--ratio', '9:16',
+                    '--mode', 'first_last_frame', '--model', a.vmodel, '--ratio', a.ratio,
                     '--resolution', '720p', '--duration', a.duration, '--count', '1', '--prompt', pr]
         for r in a.ref: args += ['--ref', r]
         d = run(args)          # run() 已追加 --format json --non-interactive；不带 --run，生成由用户点
