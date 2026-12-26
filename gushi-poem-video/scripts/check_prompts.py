@@ -85,7 +85,8 @@ def check(path, strict=False):
 if __name__ == '__main__':
     d = sys.argv[1] if len(sys.argv) > 1 else '.'
     strict = '--strict' in sys.argv
-    files = sorted(glob.glob(os.path.join(d, 'f*-prompt.txt')))
+    files = sorted(glob.glob(os.path.join(d, 'f*-prompt.txt'))
+                or glob.glob(os.path.join(d, 'p[0-9]*.txt')) + glob.glob(os.path.join(d, 'cover.txt')))
     if not files:
         print(f'  没找到 f*-prompt.txt（{d}）'); sys.exit(1)
     bad = 0
