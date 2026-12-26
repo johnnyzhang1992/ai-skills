@@ -298,6 +298,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     if not a.layers:
         a.layers = out + "-layers"      # 默认也产出层
+    a.layers = a.layers if os.path.isabs(a.layers) else os.path.join(root, a.layers)
     os.makedirs(a.layers, exist_ok=True)
     for s in d["shots"]:
         src = os.path.join(root, a.sheets, f"w-{s['id']}.png")
@@ -318,12 +319,10 @@ def main():
         lay = vquote(lay, base, s["info"].get("quotes") or [], s["info"].get("qsrc") or "")
         lay = card(lay, base, rows)
         # 透明信息层（给 build_video 叠在推拉之上）＋ 压平预览（给人看）
-        lay.save(os.path.join(a.layers, f"{s['id']}.png"))
+        lay.save(os.path.join(a.layers if os.path.isabs(a.layers) else os.path.join(root, a.layers), f"{s['id']}.png"))
         Image.alpha_composite(base.convert("RGBA"), lay).convert("RGB").save(
             os.path.join(out, f"{s['id']}.png"))
         n = len(rows) if isinstance(rows, str) else len(rows)
         print(f"  {s['id']:<7} 文案 {n} 字")
-
-
 if __name__ == "__main__":
     main()

@@ -194,6 +194,13 @@ cd <诗人目录>
 HyperFrames 路线末镜块没延 `--tail` | 最后 1.2s 变全黑、只剩声音（原版是 tpad clone 定格+淡出） | 末镜 `data-duration` 加 `--tail`；`#fadeout` 在 `total−0.9` 淡出 |
 `add_cover_credits --bio-wrap` 默认 0 = 不折行 | 简介卡冲出画面左缘 | 必传 `--bio-wrap 820`（≈卡宽-内边距）；脚本无 cols 时自检 IndexError 也已修（17549f9） |
 封面 series 列（诗人传 其三）右缘留白硬编码 56px | 用户反馈太贴边 | 加倍到 112px，已进常量（adb6d4a） |
+
+**《李贺》期新增（2026-12-25）**
+
+| 坑 | 后果 | 修法 |
+|---|---|---|
+| 字幕换点在溶解**中点**（bounds=offset+trans/2） | 画面才换一半（推拉/溶解进行中）字就翻了，看着像字幕抢拍 | **换点改到溶解结束**（bounds+trans/2）：溶解全程保留上一镜字幕，换完才翻（build_video.py overlay enable 窗口，用户规则） |
+| 标题屏另起炉灶写了横排 `title_layer()`（已回滚删除） | 与技能既有封面规范打架，用户打回 | **封面规则只有一套**：`add_cover_credits.py` 烘题字——竖排主标题（右上 size 200）＋右侧竖排系列行「诗人传|其N」（字号=主标 24%）＋底部信息卡（--bio --bio-wrap 820）；题字区灰度>150 用 --ink；先 --measure 量主体顶端避开；storyboard `title:` 段必设 **`zoom: none`**（烘字图不许推拉）；stamp_info 不出 title 层 |
 整篇旁白拼成一串送 TTS | 镜与镜之间没气口，语音连成坨 | 送稿**每镜一段、段间空行**；破折号改句号（narration.md） |
 
 ## 六、成本基线
@@ -211,3 +218,27 @@ HyperFrames 路线末镜块没延 `--tail` | 最后 1.2s 变全黑、只剩声�
 2. 系列命名：`诗人传` 是否固定；集数顺序（李白＝第一集，杜甫＝第二集）
 3. 封面底部系列行（「《诗人传》第 N 集。用 X 幅画走完一个人的一生。」）——杜甫期尚未烤进封面
 4. 成片体积：CRF18 下 136s ≈ 112 MB，是否再出 CRF23 发布版
+
+## 李贺期（2026-12-24）流水线补记
+
+### align_shots 尾部粘连的处理
+- 默认 `--d 0.18 --noise -33` 会把句间换气漏掉 → 尾部两三镜整段崩（时长归零/吃 10s）
+- 有效参数：`--d 0.05 --noise -24`；仍崩时**不要硬用**：
+  1. 单独对崩掉区间跑 `silencedetect=noise=-24dB:d=0.05` 列出真实换气
+  2. 按语义（句尾。）挑边界，**手工改 narr_shots.json** 的 start/end
+  3. 极差判据 ≤0.05 是理想值；TTS 自身快慢导致 0.15–0.2 的极差可接受，
+     但**边界绝不能切在语音段中间**（卡片会在念到一半时翻页）
+- 每镜字数别数标点（脚本已处理）；手工修时同样按「句尾逗号不算边界」优先选句号后
+
+### build_video 前置清单（每期都会踩）
+- `sheets/title.png` 必须存在，且必须是**烘好题字的封面图**（`add_cover_credits.py`：
+  竖排主标题＋系列行「诗人传|其N」＋底部信息卡；`--measure` 避主体，题字区灰度>150 用 `--ink`），
+  底图都没有才 `cp sheets/cover.png sheets/title.png` 补一张再烘；storyboard `title.zoom: none`
+- `build/` 目录先 mkdir（ffmpeg 不自动建目录，报 No such file or directory）
+- `--timings` 的 shot 名必须等于 storyboard 镜号（pN 不是 sN）
+- 渲染完响度通常 −12 上下，发布版再过一遍
+  `ffmpeg -c:v copy -af loudnorm=I=-16:TP=-1.5:LRA=11 -c:a aac -b:a 192k`
+
+### make_endcards.py 是逐期复制品，不是通用脚本
+从上一期复制后必改四处：`header` 标题/副题、`据…` 来源行、`WORKS` 清单、
+`存诗…此选N` 尾注。⚠ `cn()` 要防 `age=None`（storyboard 有纪年无年龄的行）。

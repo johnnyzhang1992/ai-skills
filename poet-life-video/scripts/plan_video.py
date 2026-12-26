@@ -27,7 +27,7 @@ except ImportError:  # pragma: no cover
 
 # 依据见 references/open-questions.md（已定部分）
 DENSITY_MAX = 4      # 每镜信息预算：1(格) + 大事 + 作品 + 2×判词 ≤ 4，即文字 ≤3 单元
-SHOT_MIN, SHOT_MAX = 5, 14
+SHOT_MIN, SHOT_MAX = 5, 18   # 上限 14→18：杜甫期已交付 17 镜/136s（2026-12-21 白居易期按实做修正）
 SEC_PER_SHOT = 5.0   # 无稿时的粗估：每镜 5 秒
 RATE = 0.40          # 有稿后改用：秒/字（雄厚配音 0.85 倍速实测）
 
@@ -185,8 +185,8 @@ def check(shots, total, strict=False):
     problems, warns = [], []
     if not (SHOT_MIN <= len(shots) <= SHOT_MAX):
         problems.append(f"镜数 {len(shots)} 不在 {SHOT_MIN}–{SHOT_MAX}")
-    if not (35 <= total <= 120):
-        warns.append(f"预估 {total} 秒，落在 35–120 秒之外")
+    if not (35 <= total <= 150):   # 120→150：同上，杜甫期 136s
+        warns.append(f"预估 {total} 秒，落在 35–150 秒之外")
     budget_chars = narr_budget(len(shots))
     over = [f"{s['id']}({len(s['narration'])})"
             for s in shots if len(s.get("narration") or "") > budget_chars]

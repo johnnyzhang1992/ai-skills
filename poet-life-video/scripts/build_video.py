@@ -247,6 +247,9 @@ def render(story, tl, a):
     # 信息层：单帧输入 + overlay，按镜的可见窗口 enable。
     # 绝不能烤进原图——zoompan 会连字一起缩放：out 镜 z=1.10 时
     # 卡片下缘从 0.800 被推到 0.773，看着就是“偏上”。
+    # 换字时机（2026-12-25 李贺期用户规则）：溶解/推拉进行期间字幕**不许变化**，
+    # 换点放在溶解**结束**（bounds+trans/2），不是中点。旧中点换法在
+    # 画面还叠着上一镜时就翻字，看着像字幕抢拍。
     lay_inputs, lay_filters, prev2 = [], [], prev
     if a.layers:
         k = nf
@@ -255,8 +258,9 @@ def render(story, tl, a):
             if not os.path.exists(f):
                 continue
             args += ["-i", f]
-            b0 = tl["bounds"][i]
-            b1 = tl["bounds"][i + 1] if i + 1 < len(tl["bounds"]) else tl["total"]
+            b0 = tl["bounds"][i] + (trans / 2 if i else 0.0)
+            b1 = (min(tl["bounds"][i + 1] + trans / 2, tl["total"])
+                  if i + 1 < len(tl["bounds"]) else tl["total"])
             outn = f"L{i}"
             lay_filters.append(
                 f"[{prev2}][{k}:v]overlay=0:0:enable='between(t,{b0:.3f},{b1:.3f})'[{outn}]")

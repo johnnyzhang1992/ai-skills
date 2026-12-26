@@ -169,19 +169,18 @@ def main():
     cs = columns(a.title, cols, a.size, a.step, a.right, a.top,
                  a.sub_size, a.sub_step, a.sub_gap, a.sub_drop, W)
     if a.series:
-        # 主标题右侧再加一列「诗人传／其二」。现有 columns() 只往左排，
-        # 这列要往右，所以单独算：右边缘紧贴标题右缘再往右让 34px。
+        # 主标题右侧的系列行：「诗人传」「其五」**同一列直排**，不另起一列；
+        # 顶端与主标题齐平（2026-12-25 李贺期用户规则）。
         ssz = a.series_size or max(28, int(a.size * 0.24))
         sstep = ssz + max(8, int(ssz * 0.22))
         ft = kaiti(a.size)
         tw = max(ft.getbbox(c)[2] - ft.getbbox(c)[0] for c in a.title)
         # 右缘留白：56 太贴边（2026-12-20《王维》用户反馈），加倍到 112
         sx_right = min(W - 112, W - a.right + tw + 34 + ssz)
-        fs = kaiti(ssz)
+        y = a.top
         for grp in [g for g in a.series.split("|") if g]:
-            w = max(fs.getbbox(ch)[2] - fs.getbbox(ch)[0] for ch in grp)
-            cs.append((grp, ssz, sstep, sx_right, a.top))
-            sx_right -= w + (a.series_gap or int(sstep * 0.6))
+            cs.append((grp, ssz, sstep, sx_right, y))
+            y += len(grp) * sstep + (a.series_gap or int(sstep * 0.6))
 
     # 底：亮底用白晕，暗底用黑描影
     under = Image.new("RGBA", (W, H), (0, 0, 0, 0))
