@@ -156,6 +156,20 @@ def main():
             chg.append((o, r, '--sub 本期声明'))
             txt = txt.replace(o, r)
 
+    # 0.5) 破折号（2026-12-26 刘禹锡期：视频旁白修了、播客送稿漏了 24 处）
+    #      TTS 对「——」处理不稳（吞掉或乱停）。行中→逗号；行首→删（前句自有句末标点）。
+    n_dash = txt.count('——')
+    if n_dash:
+        lines = txt.split('\n')
+        out2 = []
+        for ln in lines:
+            if ln.strip().startswith('——'):
+                ln = ln.replace('——', '', 1)
+            ln = ln.replace('——', '，')
+            out2.append(ln)
+        txt = '\n'.join(out2)
+        chg.append(('——', '，/删（行首）', f'破折号 TTS 处理不稳，{n_dash} 处'))
+
     # 1) 年份：4 位或 3 位数字后跟「年」
     def year_sub(m):
         y = m.group(1)
