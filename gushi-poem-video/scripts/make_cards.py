@@ -23,7 +23,8 @@ def darken(src, bright, sat=0.85, blur=1.2):
 
 def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
           title_size=108, bright=0.66, ink=False, line_top=None,
-          shadow_alpha=175, shadow_blur=7, stroke=0, line_size=48, sub_gap=62):  # 诗句字身 80→48（2026-12-24《无题》用户定：以后统一 48）
+          shadow_alpha=175, shadow_blur=7, stroke=0, line_size=48, sub_gap=62,
+          layer_out=None):  # 诗句字身 80→48（2026-12-24《无题》用户定：以后统一 48）
     """右上竖版：标题 108/116 右190 顶200；作者 62/68 右398 低56；诗句 80/88 左下。
 
     诗句含「，」时自动拆两列（对句），列距 23；并按字数反算 top，
@@ -75,6 +76,9 @@ def cover(src, title, author, line=None, out='cover.png', plate=0, dynasty=None,
         shadow_alpha = 150          # 墨字配白晕，150 够；再高白晕会吃掉雪面细节
     L = text_layer(cols, plate=plate, shadow_alpha=shadow_alpha,
                    shadow_blur=shadow_blur, stroke=stroke, **kw)   # 默认 175/7 定稿值；加粗被退回过
+    if layer_out:
+        L.save(layer_out)
+        print(f"  ✓ {layer_out}  透明字层（与封面同坐标，供视频首帧叠字用）")
     res = Image.alpha_composite(base.convert('RGBA'), L).convert('RGB')
     res.save(out, quality=95)
     b = L.split()[3].getbbox()
@@ -137,6 +141,8 @@ if __name__ == '__main__':
                    help='贴合笔画的等宽描边（亮底白字推荐 4）。优先用它，别用 --plate：'
                         'plate 是矩形，放大就是一块灰板，还会把日头/月亮压暗')
     c.add_argument('--line-top', type=int, help='诗句竖排起始 y。默认按末字贴 1287 安全线倒推；左下被主体占住时上移题到天空/山肩')
+    c.add_argument('--layer-out', help='另存透明字层 PNG（与封面同坐标）——视频开头用视频不用静态封面时，'
+                                        '把字层 overlay 到视频前几秒，封面文案照样有（2026-12-26《竹石》用户要求）')
     c.add_argument('--line-size', type=int, default=48,
                    help='诗句字身，定稿 80；列距与末字墨迹底按它等比缩放（缩小后整块会变短）')
     f = sub.add_parser('full')
@@ -158,7 +164,8 @@ if __name__ == '__main__':
         cover(a.src, a.title, a.author, a.line, a.out, a.plate, a.dynasty,
           title_size=a.title_size, bright=a.bright, ink=a.ink, line_top=a.line_top,
           line_size=getattr(a, 'line_size', 80),
-          shadow_alpha=a.shadow_alpha, shadow_blur=a.shadow_blur, stroke=a.stroke)
+          shadow_alpha=a.shadow_alpha, shadow_blur=a.shadow_blur, stroke=a.stroke,
+          layer_out=a.layer_out)
     else:
         rows = [(a.title, a.title_size, 0), (a.author, 46, 64)]
         for i, t in enumerate(a.lines):
