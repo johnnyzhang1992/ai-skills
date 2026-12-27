@@ -36,7 +36,7 @@ def latest_resource(project, node):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['new', 'upload', 'image', 'video', 'read', 'dl', 'ls'])
+    ap.add_argument('cmd', choices=['new', 'upload', 'image', 'video', 'read', 'dl', 'ls', 'pull'])
     ap.add_argument('--name'); ap.add_argument('--file'); ap.add_argument('--project')
     ap.add_argument('--title'); ap.add_argument('--prompt-file'); ap.add_argument('--ref', action='append', default=[])
     ap.add_argument('--nodes'); ap.add_argument('--node'); ap.add_argument('--out')
@@ -87,6 +87,14 @@ def main():
         ok = os.path.exists(a.out) and os.path.getsize(a.out) > 10000
         print(f"  {a.out} {'✓' if ok else '✗ 下载失败'}  {os.path.getsize(a.out)//1024 if ok else 0} KB"
               f"  （节点共 {len(res)} 张产物，取的是最新 {res[0]['resourceId'][:8]}）")
+    elif a.cmd == 'pull':
+        # 把画布上节点的最新提示词拉回本地（用户可能直接在即梦里改过文案）
+        nd, _ = latest_resource(a.project, a.node)
+        pr = (nd.get('generation') or {}).get('prompt', '')
+        if not pr:
+            print('  ✗ 节点没有提示词'); return
+        open(a.out, 'w', encoding='utf-8').write(pr)
+        print(f"  ✓ {a.out}  {len(pr)} 字符（摘自画布节点最新提示词）")
     elif a.cmd == 'ls':
         d = run(['node', 'ls', '--project-id', a.project])
         for n in d.get('data', {}).get('items', []):
